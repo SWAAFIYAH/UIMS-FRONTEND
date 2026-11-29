@@ -639,7 +639,7 @@ const getEvaluationPlacementId = (evaluation) => {
   return evaluation.placement_id ?? (typeof placement === "object" ? placement?.id : placement);
 };
 const getSupervisorScore = (evaluation) =>
-  evaluation.supervisor_score ?? evaluation.score ?? evaluation.marks ?? evaluation.evaluation_score ?? evaluation.total_score;
+  evaluation.raw_score ?? evaluation.supervisor_score ?? evaluation.score ?? evaluation.marks ?? evaluation.evaluation_score ?? evaluation.total_score;
 const evaluationRequestError = (error, action) => {
   const detail = error.response?.data?.detail || error.response?.data?.error;
   if (detail) return detail;
@@ -791,15 +791,15 @@ export function AssignedStudentsDashboard() {
   const submitCompanyEvaluation = async () => {
     if (!evaluationModal) return;
     const score = Number(evaluationForm.company_score);
-    if (!Number.isFinite(score) || score < 0 || score > 40) {
-      toast("Enter a company score from 0 to 40.");
+    if (!Number.isFinite(score) || score < 0 || score > 60) {
+      toast("Enter a company score from 0 to 60.");
       return;
     }
 
     setSavingEvaluation(true);
     try {
       await client.post("/evaluations/company/", {
-        placement_id: evaluationModal.id,
+        placement: evaluationModal.id,
         company_score: score,
         remarks: evaluationForm.remarks.trim(),
       });
@@ -840,14 +840,15 @@ export function AssignedStudentsDashboard() {
     setSavingSupervisorEvaluation(true);
     try {
       await client.post("/evaluations/supervisor/", {
-        placement_id: supervisorEvaluationModal.id,
-        supervisor_score: score,
+        placement: supervisorEvaluationModal.id,
+        raw_score: score,
         remarks: supervisorEvaluationForm.remarks.trim(),
       });
       setSupervisorEvaluations((evaluations) => [
         ...evaluations,
         {
           placement_id: supervisorEvaluationModal.id,
+          raw_score: score,
           supervisor_score: score,
           remarks: supervisorEvaluationForm.remarks.trim(),
         },
@@ -1023,12 +1024,12 @@ export function AssignedStudentsDashboard() {
             </div>
           </div>
           <div className="formgroup">
-            <label htmlFor="company-evaluation-score">Company Score (0-40)</label>
+            <label htmlFor="company-evaluation-score">Company Score (0-60)</label>
             <input
               id="company-evaluation-score"
               type="number"
               min="0"
-              max="40"
+              max="60"
               step="0.01"
               value={evaluationForm.company_score}
               onChange={(event) => setEvaluationForm((form) => ({

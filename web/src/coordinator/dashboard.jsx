@@ -565,17 +565,85 @@ const mapLogbook = (entry) => ({
   supervisor: entry.supervisor_name || entry.supervisor || "—",
   status: entry.status || entry.logbook_status || "—",
 });
-const mapEvaluation = (evaluation) => ({
-  ...evaluation,
-  id: evaluation.id ?? evaluation.placement_id ?? `${evaluation.student_id ?? evaluation.student_name ?? "evaluation"}-${evaluation.company ?? evaluation.company_name ?? ""}`,
-  placementId: evaluation.placement_id ?? evaluation.id,
-  student: evaluation.student_name || evaluation.student || "—",
-  company: evaluation.company_name || evaluation.company || "—",
-  supervisor: evaluation.supervisor_name || evaluation.supervisor || "—",
-  status: evaluation.status || evaluation.evaluation_status || evaluation.overall_status || "Unknown",
-  submitted: evaluation.submitted_at || evaluation.submission_date || evaluation.created_at || "—",
-  readyToFinalise: evaluation.ready_to_finalise === true,
-});
+const getEvaluationPlacementId = (evaluation) => {
+  const placement = evaluation?.placement;
+  const rawId = evaluation?.placement_id
+    ?? (typeof placement === "object" ? placement?.id : placement)
+    ?? evaluation?.id;
+  const id = Number(rawId);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+const getEvaluationScore = (evaluation, fields) =>
+  fields.map((field) => evaluation?.[field]).find((score) => score !== null && score !== undefined);
+const mapEvaluation = (evaluation) => {
+  const placementId = getEvaluationPlacementId(evaluation);
+  const companyScore = getEvaluationScore(evaluation, ["company_score", "company_marks"]);
+  const supervisorScore = getEvaluationScore(evaluation, [
+    "raw_score",
+    "supervisor_score",
+    "score",
+    "marks",
+    "evaluation_score",
+    "total_score",
+  ]);
+  const finalisedAt = evaluation.finalised_at ?? evaluation.finalized_at;
+  return {
+    ...evaluation,
+    id: evaluation.id ?? placementId ?? `${evaluation.student_id ?? evaluation.student_name ?? "evaluation"}-${evaluation.company ?? evaluation.company_name ?? ""}`,
+    placement_id: placementId,
+    placementId,
+    student: evaluation.student_name || evaluation.student || "—",
+    company: evaluation.company_name || evaluation.company || "—",
+    supervisor: evaluation.supervisor_name || evaluation.supervisor || "—",
+    company_score: companyScore,
+    supervisor_score: supervisorScore,
+    finalised_at: finalisedAt,
+    status: evaluation.status || evaluation.evaluation_status || evaluation.overall_status || "Unknown",
+    submitted: evaluation.submitted_at || evaluation.submission_date || evaluation.created_at || "—",
+    readyToFinalise: evaluation.ready_to_finalise === true
+      || (companyScore != null && supervisorScore != null && !finalisedAt),
+  };
+};
+const mergeEvaluationRows = (reviewRows, companyRows, supervisorRows) => {
+  const evaluations = new Map();
+  const addRows = (rows) => {
+    rows.forEach((row) => {
+      const evaluation = mapEvaluation(row);
+      if (!evaluation.placementId) {
+        throw new Error("An evaluation response is missing its placement ID.");
+      }
+
+      const existing = evaluations.get(evaluation.placementId) || {};
+      const merged = {
+        ...evaluation,
+        ...existing,
+        id: existing.id ?? evaluation.id,
+        placement_id: evaluation.placementId,
+        placementId: evaluation.placementId,
+        student_id: existing.student_id ?? evaluation.student_id,
+        student_name: existing.student_name ?? evaluation.student_name,
+        student: existing.student && existing.student !== "—" ? existing.student : evaluation.student,
+        company: existing.company && existing.company !== "—" ? existing.company : evaluation.company,
+        supervisor: existing.supervisor && existing.supervisor !== "—" ? existing.supervisor : evaluation.supervisor,
+        company_score: existing.company_score ?? evaluation.company_score,
+        supervisor_score: existing.supervisor_score ?? evaluation.supervisor_score,
+        final_score: existing.final_score ?? evaluation.final_score,
+        letter_grade: existing.letter_grade ?? evaluation.letter_grade,
+        finalised_at: existing.finalised_at ?? evaluation.finalised_at,
+        status: existing.status && existing.status !== "Unknown" ? existing.status : evaluation.status,
+        submitted: existing.submitted && existing.submitted !== "—" ? existing.submitted : evaluation.submitted,
+      };
+      merged.readyToFinalise = !merged.finalised_at
+        && (existing.readyToFinalise || (merged.company_score != null && merged.supervisor_score != null));
+      evaluations.set(evaluation.placementId, merged);
+    });
+  };
+
+  addRows(reviewRows);
+  addRows(companyRows);
+  addRows(supervisorRows);
+  return [...evaluations.values()];
+};
 const getSupervisorId = (supervisor) => {
   const rawId = supervisor.id ?? supervisor.supervisor_id ?? supervisor.user_id ?? supervisor.pk;
   const id = Number(rawId);
@@ -709,7 +777,32 @@ export default function OukDashboard({
           letter_grade: evaluation.letter_grade,
           finalised_at: evaluation.finalised_at,
         }));
-      return reviewGrades.length ? reviewGrades : current;
+      if (!reviewGrades.length) return current;
+
+      const updatedGrades = reviewGrades.map((grade) => {
+        const existing = current.find((item) =>
+          Number(item.placement_id) === Number(grade.placement_id)
+          || (item.student_id === grade.student_id
+            && String(item.company).toLowerCase() === String(grade.company).toLowerCase())
+        );
+        return {
+          ...existing,
+          ...grade,
+          company_score: grade.company_score ?? existing?.company_score,
+          supervisor_score: grade.supervisor_score ?? existing?.supervisor_score,
+          final_score: grade.final_score ?? existing?.final_score,
+          letter_grade: grade.letter_grade ?? existing?.letter_grade,
+          finalised_at: grade.finalised_at ?? existing?.finalised_at,
+        };
+      });
+      return [
+        ...updatedGrades,
+        ...current.filter((item) => !reviewGrades.some((grade) =>
+          Number(item.placement_id) === Number(grade.placement_id)
+          || (item.student_id === grade.student_id
+            && String(item.company).toLowerCase() === String(grade.company).toLowerCase())
+        )),
+      ];
     });
   }, [evals]);
 
@@ -744,6 +837,67 @@ export default function OukDashboard({
         console.error(`Could not load ${key}:`, error);
         if (!cancelled) {
           setApiErrors((errors) => ({ ...errors, [key]: getApiErrorMessage(error, `load ${key}`) }));
+        }
+        return false;
+      }
+    };
+
+    const loadEvaluations = async () => {
+      const [reviewResult, companyResult, supervisorResult] = await Promise.allSettled([
+        client.get("/evaluations/review/", requestConfig),
+        client.get("/evaluations/company/", requestConfig),
+        client.get("/evaluations/supervisor/", requestConfig),
+      ]);
+      if (reviewResult.status === "rejected") {
+        const error = reviewResult.reason;
+        if (shouldStopForExpiredSession(error)) return false;
+        console.error("Could not load coordinator evaluations:", error);
+        if (!cancelled) {
+          setApiErrors((errors) => ({
+            ...errors,
+            evaluations: getApiErrorMessage(error, "load evaluations"),
+          }));
+        }
+        return false;
+      }
+
+      const sourceErrors = [];
+      const getOptionalRows = (result, resource) => {
+        if (result.status === "rejected") {
+          if (shouldStopForExpiredSession(result.reason)) return [];
+          sourceErrors.push(`${resource}: ${getApiErrorMessage(result.reason, `load ${resource}`)}`);
+          console.error(`Could not load ${resource}:`, result.reason);
+          return [];
+        }
+        try {
+          return getResults(result.value.data, resource);
+        } catch (error) {
+          sourceErrors.push(`${resource}: ${getApiErrorMessage(error, `load ${resource}`)}`);
+          console.error(`Could not load ${resource}:`, error);
+          return [];
+        }
+      };
+
+      try {
+        const reviewRows = getResults(reviewResult.value.data, "evaluations");
+        const companyRows = getOptionalRows(companyResult, "company evaluations");
+        const supervisorRows = getOptionalRows(supervisorResult, "supervisor evaluations");
+        if (cancelled || controller.signal.aborted) return false;
+        const evaluations = mergeEvaluationRows(reviewRows, companyRows, supervisorRows);
+        setEvals(evaluations);
+        setApiErrors((errors) => ({
+          ...errors,
+          evaluations: sourceErrors.join(" "),
+        }));
+        return true;
+      } catch (error) {
+        if (shouldStopForExpiredSession(error)) return false;
+        console.error("Could not combine evaluation data:", error);
+        if (!cancelled) {
+          setApiErrors((errors) => ({
+            ...errors,
+            evaluations: getApiErrorMessage(error, "load evaluations"),
+          }));
         }
         return false;
       }
@@ -821,7 +975,7 @@ export default function OukDashboard({
           requests.push(
             loadResource("placements", "/internships/placements/all/", setPlacements, mapPlacement),
             loadResource("logbooks", "/logbooks/overview/", setLogs, mapLogbook),
-            loadResource("evaluations", "/evaluations/review/", setEvals, mapEvaluation),
+            loadEvaluations(),
           );
         }
         await Promise.all(requests);
@@ -976,6 +1130,9 @@ export default function OukDashboard({
     }
   };
   const finaliseGrade = async (grade) => {
+    if (grade.company_score == null || grade.supervisor_score == null) {
+      return toast("Both company and supervisor marks must be loaded before finalising.");
+    }
     if (grade.placement_id) {
       try {
         await client.post(`/evaluations/${grade.placement_id}/finalise/`);
@@ -1216,10 +1373,11 @@ export default function OukDashboard({
             <section>
               <div className="header"><div><h1>Evaluation Oversight</h1><div className="muted">Track internship evaluation progress.</div></div></div>
               <div className="card">
-                <Table heads={["Student", "Company", "Supervisor", "Status", "Submitted", "Action"]}>
+                <Table heads={["Student", "Company", "Supervisor", "Company Score", "Supervisor Score", "Status", "Submitted", "Action"]}>
                   {evals.filter((x) => match(x.student, x.company, x.supervisor, x.status)).map((x) => (
                     <tr key={x.id}>
                       <td>{x.student}</td><td>{x.company}</td><td>{x.supervisor || "—"}</td>
+                      <td>{x.company_score ?? "—"}</td><td>{x.supervisor_score ?? "—"}</td>
                       <td><Status cls={statusClass(x.status)}>{x.status}</Status></td>
                       <td>{x.submitted || "—"}</td>
                       <td>
@@ -1255,7 +1413,11 @@ export default function OukDashboard({
                       placement.studentId === g.student_id &&
                       placement.company.toLowerCase() === String(g.company).toLowerCase()
                     );
-                    const canFinalise = !g.finalised_at && matchingPlacements.length === 1;
+                    const hasPlacementId = Number.isInteger(Number(g.placement_id)) && Number(g.placement_id) > 0;
+                    const canFinalise = !g.finalised_at
+                      && g.company_score != null
+                      && g.supervisor_score != null
+                      && (hasPlacementId || matchingPlacements.length === 1);
                     return (
                       <tr key={`${g.student_id}-${g.company}`}>
                         <td><b>{g.student_name}</b></td><td>{g.company}</td><td>{g.supervisor || "—"}</td>

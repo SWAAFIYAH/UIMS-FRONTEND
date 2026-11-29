@@ -291,7 +291,7 @@ export default function StudentDashboard() {
                                     <div className="logbook-row" key={evaluation.id ?? index}>
                                         <span className="log-date">{evaluation.company || evaluation.company_name || placement?.company_name || "Evaluation"}</span>
                                         <span className="log-desc">
-                                            Company: {evaluation.company_score ?? "—"} · Supervisor: {evaluation.supervisor_score ?? "—"} · Final score: {evaluation.final_score ?? "—"} · Grade: {evaluation.letter_grade || "Pending"}
+                                            Company: {evaluation.company_score ?? "—"} · Supervisor: {evaluation.raw_score ?? evaluation.supervisor_score ?? evaluation.score ?? "—"} · Final score: {evaluation.final_score ?? "—"} · Grade: {evaluation.letter_grade || evaluation.final_grade || evaluation.grade || "Pending"}
                                             {evaluation.company_remarks ? ` · Company remarks: ${evaluation.company_remarks}` : ""}
                                             {!evaluation.company_remarks && evaluation.remarks ? ` · Company remarks: ${evaluation.remarks}` : ""}
                                             {evaluation.coordinator_remarks ? ` · Coordinator remarks: ${evaluation.coordinator_remarks}` : ""}
