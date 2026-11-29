@@ -749,7 +749,7 @@ export function AssignedStudentsDashboard() {
     setSavingEvaluation(true);
     try {
       await client.post("/evaluations/company/", {
-        placement_id: evaluationModal.id,
+        placement: evaluationModal.id,
         company_score: score,
         remarks: evaluationForm.remarks.trim(),
       });

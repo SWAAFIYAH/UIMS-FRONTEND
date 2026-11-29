@@ -297,7 +297,7 @@ function SupervisorDashboard() {
     setEvaluationError('');
     try {
       const evaluation = await submitCompanyEvaluation({
-        placement_id: placementId,
+        placement: placementId,
         company_score: companyScore,
         remarks: companyEvaluationForm.remarks.trim(),
       });
@@ -770,7 +770,7 @@ function SupervisorDashboard() {
                       ? "School Assessment Submitted"
                       : savingSupervisorEvaluation
                         ? "Submitting..."
-                        : "Submit School Assessment"}
+                        : "Submit UIMS Supervisor Assessment"}
                   </button>
                 </div>
               </div>
@@ -914,7 +914,7 @@ function SupervisorDashboard() {
                     <div className="rubric-container">
                       <div className="rubric-header">
                         <div>
-                          <h2>Step 2: School Supervisor Assessment</h2>
+                          <h2>Step 2: UIMS Supervisor Assessment</h2>
                           <p>Score each criterion from 0 to 10, for a total of 40 points, and provide feedback.</p>
                         </div>
                         <span className="progress-pill">
@@ -1002,7 +1002,7 @@ function SupervisorDashboard() {
 
                         {!schoolAssessmentSubmitted && (
                           <div className="remarks-box">
-                            <label htmlFor="school-assessment-remarks">School supervisor feedback</label>
+                            <label htmlFor="school-assessment-remarks">UIMS supervisor feedback</label>
                             <textarea
                               id="school-assessment-remarks"
                               rows="4"
