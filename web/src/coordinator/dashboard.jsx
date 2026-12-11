@@ -777,9 +777,9 @@ const mapEvaluation = (evaluation) => {
       || (companyScore != null && supervisorScore != null && !finalisedAt),
   };
 };
-const mergeEvaluationRows = (reviewRows, companyRows, detailRows) => {
+const mergeEvaluationRows = (reviewRows, companyRows, supervisorRows, detailRows) => {
   const evaluations = new Map();
-  const addRows = (rows, preferCompanyScore = false) => {
+  const addRows = (rows, preferCompanyScore = false, preferSupervisorScore = false) => {
     rows.forEach((row) => {
       const evaluation = mapEvaluation(row);
       if (!evaluation.placementId) {
@@ -809,6 +809,9 @@ const mergeEvaluationRows = (reviewRows, companyRows, detailRows) => {
       if (preferCompanyScore && evaluation.company_score != null) {
         merged.company_score = evaluation.company_score;
       }
+      if (preferSupervisorScore && evaluation.supervisor_score != null) {
+        merged.supervisor_score = evaluation.supervisor_score;
+      }
       merged.readyToFinalise = !merged.finalised_at
         && (existing.readyToFinalise || (merged.company_score != null && merged.supervisor_score != null));
       merged.letter_grade = getLetterGrade(merged, merged.final_score);
@@ -819,6 +822,7 @@ const mergeEvaluationRows = (reviewRows, companyRows, detailRows) => {
   addRows(detailRows);
   addRows(reviewRows);
   addRows(companyRows, true);
+  addRows(supervisorRows, false, true);
   return [...evaluations.values()];
 };
 const getSupervisorId = (supervisor) => {
@@ -1098,9 +1102,10 @@ export default function OukDashboard({
     };
 
     const loadEvaluations = async () => {
-      const [reviewResult, companyResult] = await Promise.allSettled([
+      const [reviewResult, companyResult, supervisorResult] = await Promise.allSettled([
         client.get("/evaluations/review/", requestConfig),
         client.get("/evaluations/company/", requestConfig),
+        client.get("/evaluations/supervisor/", requestConfig),
       ]);
       if (reviewResult.status === "rejected") {
         const error = reviewResult.reason;
@@ -1135,8 +1140,9 @@ export default function OukDashboard({
       try {
         const reviewRows = getResults(reviewResult.value.data, "evaluations");
         const companyRows = getOptionalRows(companyResult, "company evaluations");
+        const supervisorRows = getOptionalRows(supervisorResult, "supervisor evaluations");
         const placementIds = [...new Set(
-          [...reviewRows, ...companyRows]
+          [...reviewRows, ...companyRows, ...supervisorRows]
             .map(getEvaluationPlacementId)
             .filter((placementId) => placementId != null)
         )];
@@ -1165,7 +1171,7 @@ export default function OukDashboard({
           }
         });
         if (cancelled || controller.signal.aborted) return false;
-        const evaluations = mergeEvaluationRows(reviewRows, companyRows, detailRows);
+        const evaluations = mergeEvaluationRows(reviewRows, companyRows, supervisorRows, detailRows);
         setEvals(evaluations);
         setApiErrors((errors) => ({
           ...errors,
