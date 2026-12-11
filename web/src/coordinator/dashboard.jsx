@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Children } from "react";
+import { useState, useEffect, useRef, Children, Fragment } from "react";
 import client from "../api/client";
 
 const css = `
@@ -363,6 +363,48 @@ grid-template-columns:1.3fr 1fr;
 gap:22px;
 }
 
+.settings-grid{
+display:grid;
+grid-template-columns:repeat(2,minmax(0,1fr));
+gap:18px;
+}
+
+.settings-card{
+padding:20px;
+}
+
+.settings-card h2{
+margin:0 0 6px;
+font-size:18px;
+}
+
+.settings-card > .muted{
+margin-bottom:18px;
+}
+
+.settings-field{
+padding:13px 0;
+border-top:1px solid var(--border);
+}
+
+.settings-field strong{
+display:block;
+margin-top:5px;
+overflow-wrap:anywhere;
+}
+
+.settings-control{
+display:block;
+width:100%;
+max-width:360px;
+min-height:42px;
+margin-top:8px;
+padding:9px 10px;
+border:1px solid var(--border);
+border-radius:8px;
+background:var(--card);
+}
+
 .row{
 display:flex;
 justify-content:space-between;
@@ -426,6 +468,39 @@ margin:0;
 
 .modalbody{
 padding:20px;
+}
+
+.evaluation-detail-group{
+margin:0 0 16px;
+padding:14px;
+border:1px solid var(--border);
+border-radius:8px;
+}
+
+.evaluation-detail-group h4{
+margin:0 0 10px;
+}
+
+.evaluation-detail-list{
+display:grid;
+grid-template-columns:minmax(140px, 1fr) 2fr;
+gap:8px 14px;
+margin:0;
+}
+
+.evaluation-detail-list dt{
+color:var(--muted);
+}
+
+.evaluation-detail-list dd{
+margin:0;
+overflow-wrap:anywhere;
+}
+
+.evaluation-detail-list ul{
+grid-column:1 / -1;
+margin:0;
+padding-left:20px;
 }
 
 .modalfoot{
@@ -535,6 +610,7 @@ display:none;
 }
 
 @media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}.lower{grid-template-columns:1fr}}
+@media(max-width:900px){.settings-grid{grid-template-columns:1fr}}
 @media(max-width:800px){.sidebar{transform:translateX(-100%);transition:.2s}.sidebar.open{transform:none}.main{margin-left:0}.menu{display:block;border:0;background:none;font-size:23px}.top{padding:0 14px}.search{width:220px}}
 @media(max-width:600px){.stats{grid-template-columns:1fr}.search{display:none}.header{flex-direction:column;align-items:flex-start;gap:12px}.details{grid-template-columns:1fr}.profile span{display:none}}
 `;
@@ -574,39 +650,136 @@ const getEvaluationPlacementId = (evaluation) => {
   return Number.isInteger(id) && id > 0 ? id : null;
 };
 const getEvaluationScore = (evaluation, fields) =>
-  fields.map((field) => evaluation?.[field]).find((score) => score !== null && score !== undefined);
+  fields.map((field) => evaluation?.[field]).find((score) => score !== null && score !== undefined && score !== "");
+const displayEvaluationValue = (value) => {
+  if (value == null || value === "") return "—";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) {
+    const values = value.map(displayEvaluationValue).filter((item) => item !== "—");
+    return values.length ? values.join(", ") : "—";
+  }
+  if (typeof value === "object") {
+    const label = value.full_name
+      ?? value.name
+      ?? value.student_name
+      ?? value.company_name
+      ?? value.supervisor_name
+      ?? value.email
+      ?? value.student_id
+      ?? value.score
+      ?? value.points
+      ?? value.value
+      ?? value.id;
+    return label == null ? "—" : displayEvaluationValue(label);
+  }
+  return String(value);
+};
+const safeEvaluationValue = (value) =>
+  value && typeof value === "object" ? displayEvaluationValue(value) : value;
+const LETTER_GRADE_PATTERN = /^[A-F][+-]?$/i;
+const getLetterGrade = (evaluation, finalScore) => {
+  const candidates = [
+    evaluation?.letter_grade,
+    evaluation?.final_grade,
+    evaluation?.grade,
+  ];
+  const validLetter = candidates
+    .map((value) => (typeof value === "string" ? value.trim().toUpperCase() : ""))
+    .find((value) => LETTER_GRADE_PATTERN.test(value));
+  if (validLetter) return validLetter;
+
+  const score = Number(finalScore);
+  if (!Number.isFinite(score)) return undefined;
+  if (score >= 70) return "A";
+  if (score >= 60) return "B";
+  if (score >= 50) return "C";
+  if (score >= 40) return "D";
+  return "F";
+};
 const mapEvaluation = (evaluation) => {
   const placementId = getEvaluationPlacementId(evaluation);
-  const companyScore = getEvaluationScore(evaluation, ["company_score", "company_marks"]);
-  const supervisorScore = getEvaluationScore(evaluation, [
+  const companyEvaluation = evaluation.company_evaluation ?? evaluation.company_assessment;
+  const supervisorEvaluation = evaluation.supervisor_evaluation ?? evaluation.supervisor_assessment;
+  const weightedPoints = evaluation.weighted_points ?? evaluation.weighted_scores;
+  const companyScore = getEvaluationScore(companyEvaluation, ["company_score", "company_marks"])
+    ?? getEvaluationScore(evaluation, ["company_score", "company_marks"])
+    ?? getEvaluationScore(companyEvaluation, ["total_score", "overall_score", "score", "marks"])
+    ?? getEvaluationScore(weightedPoints, ["company_score", "company_points", "company"])
+    ?? getEvaluationScore(evaluation, [
+      "company_weighted_points",
+      "weighted_company_points",
+      "company_points",
+      "company_weighted_score",
+      "weighted_company_score",
+    ])
+    ?? getEvaluationScore(companyEvaluation, [
+      "company_weighted_points",
+      "weighted_company_points",
+      "company_points",
+      "company_weighted_score",
+      "weighted_company_score",
+      "total_score",
+      "overall_score",
+    ]);
+  const supervisorScore = getEvaluationScore(supervisorEvaluation, [
     "raw_score",
+    "supervisor_marks",
     "supervisor_score",
     "score",
     "marks",
     "evaluation_score",
     "total_score",
-  ]);
+  ])
+    ?? getEvaluationScore(evaluation, [
+      "raw_score",
+      "supervisor_marks",
+      "supervisor_score",
+      "score",
+      "marks",
+      "evaluation_score",
+      "total_score",
+    ])
+    ?? getEvaluationScore(weightedPoints, ["supervisor_score", "supervisor_points", "supervisor"])
+    ?? getEvaluationScore(evaluation, [
+      "supervisor_weighted_points",
+      "weighted_supervisor_points",
+      "supervisor_points",
+      "supervisor_weighted_score",
+      "weighted_supervisor_score",
+    ])
+    ?? getEvaluationScore(supervisorEvaluation, [
+      "supervisor_weighted_points",
+      "weighted_supervisor_points",
+      "supervisor_points",
+      "supervisor_weighted_score",
+      "weighted_supervisor_score",
+      "points",
+      "value",
+    ]);
   const finalisedAt = evaluation.finalised_at ?? evaluation.finalized_at;
+  const finalScore = safeEvaluationValue(evaluation.final_score ?? evaluation.final_weighted_score);
   return {
     ...evaluation,
     id: evaluation.id ?? placementId ?? `${evaluation.student_id ?? evaluation.student_name ?? "evaluation"}-${evaluation.company ?? evaluation.company_name ?? ""}`,
     placement_id: placementId,
     placementId,
-    student: evaluation.student_name || evaluation.student || "—",
-    company: evaluation.company_name || evaluation.company || "—",
-    supervisor: evaluation.supervisor_name || evaluation.supervisor || "—",
-    company_score: companyScore,
-    supervisor_score: supervisorScore,
+    student: displayEvaluationValue(evaluation.student_name || evaluation.student),
+    company: displayEvaluationValue(evaluation.company_name || evaluation.company),
+    supervisor: displayEvaluationValue(evaluation.supervisor_name || evaluation.supervisor),
+    company_score: safeEvaluationValue(companyScore),
+    supervisor_score: safeEvaluationValue(supervisorScore),
+    final_score: finalScore,
+    letter_grade: getLetterGrade(evaluation, finalScore),
     finalised_at: finalisedAt,
-    status: evaluation.status || evaluation.evaluation_status || evaluation.overall_status || "Unknown",
-    submitted: evaluation.submitted_at || evaluation.submission_date || evaluation.created_at || "—",
+    status: displayEvaluationValue(evaluation.status || evaluation.evaluation_status || evaluation.overall_status || "Unknown"),
+    submitted: displayEvaluationValue(evaluation.submitted_at || evaluation.submission_date || evaluation.created_at),
     readyToFinalise: evaluation.ready_to_finalise === true
       || (companyScore != null && supervisorScore != null && !finalisedAt),
   };
 };
-const mergeEvaluationRows = (reviewRows, companyRows, supervisorRows) => {
+const mergeEvaluationRows = (reviewRows, companyRows, detailRows) => {
   const evaluations = new Map();
-  const addRows = (rows) => {
+  const addRows = (rows, preferCompanyScore = false) => {
     rows.forEach((row) => {
       const evaluation = mapEvaluation(row);
       if (!evaluation.placementId) {
@@ -633,15 +806,19 @@ const mergeEvaluationRows = (reviewRows, companyRows, supervisorRows) => {
         status: existing.status && existing.status !== "Unknown" ? existing.status : evaluation.status,
         submitted: existing.submitted && existing.submitted !== "—" ? existing.submitted : evaluation.submitted,
       };
+      if (preferCompanyScore && evaluation.company_score != null) {
+        merged.company_score = evaluation.company_score;
+      }
       merged.readyToFinalise = !merged.finalised_at
         && (existing.readyToFinalise || (merged.company_score != null && merged.supervisor_score != null));
+      merged.letter_grade = getLetterGrade(merged, merged.final_score);
       evaluations.set(evaluation.placementId, merged);
     });
   };
 
+  addRows(detailRows);
   addRows(reviewRows);
-  addRows(companyRows);
-  addRows(supervisorRows);
+  addRows(companyRows, true);
   return [...evaluations.values()];
 };
 const getSupervisorId = (supervisor) => {
@@ -660,12 +837,28 @@ const mapAssignmentSupervisor = (supervisor) => ({
     || "Supervisor",
   email: supervisor.email || supervisor.supervisor_email || "",
 });
+const getServerErrorMessage = (data) => {
+  if (typeof data === "string") return data.trim();
+  if (!data || typeof data !== "object") return "";
+  const message = data.detail ?? data.error ?? data.message;
+  if (typeof message === "string" && message.trim()) return message.trim();
+
+  return Object.entries(data)
+    .map(([field, messages]) => {
+      const details = Array.isArray(messages) ? messages.join(" ") : String(messages);
+      return details ? `${field}: ${details}` : "";
+    })
+    .filter(Boolean)
+    .join(" ");
+};
 const getApiErrorMessage = (error, action = "complete this request") => {
   const status = error.response?.status;
+  const serverMessage = getServerErrorMessage(error.response?.data);
 
   if (error.message?.startsWith("Unexpected ")) {
     return "The server returned information we couldn't display. Please try again later.";
   }
+  if (serverMessage) return serverMessage;
   if (status === 401) return "Your session may have expired. Please sign in again.";
   if (status === 403) return "The server rejected the request (HTTP 403).";
   if (action === "assign the supervisor" && (status === 400 || status === 404)) {
@@ -677,6 +870,37 @@ const getApiErrorMessage = (error, action = "complete this request") => {
   if (!status && error.isAxiosError) return "We couldn't connect to the service. Check your connection and try again.";
   return `We couldn't ${action}. Please try again.`;
 };
+
+const evaluationDetailLabel = (key) =>
+  key.replace(/_/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+function EvaluationDetailValue({ value }) {
+  if (value == null || value === "") return <span className="muted">—</span>;
+  if (Array.isArray(value)) {
+    if (!value.length) return <span className="muted">—</span>;
+    return (
+      <ul>
+        {value.map((item, index) => (
+          <li key={item?.id ?? index}><EvaluationDetailValue value={item} /></li>
+        ))}
+      </ul>
+    );
+  }
+  if (typeof value === "object") {
+    return (
+      <dl className="evaluation-detail-list">
+        {Object.entries(value).map(([key, item]) => (
+          <Fragment key={key}>
+            <dt>{evaluationDetailLabel(key)}</dt>
+            <dd><EvaluationDetailValue value={item} /></dd>
+          </Fragment>
+        ))}
+      </dl>
+    );
+  }
+  return String(value);
+}
+
 const statusClass = (status) =>
   ["completed", "complete", "finalised", "finalized", "reviewed"].includes(String(status).toLowerCase())
     ? "completed"
@@ -718,6 +942,30 @@ function Table({ heads, children }) {
 
 const Status = ({ cls, children }) => <span className={`status s-${cls}`}>{children}</span>;
 
+const COORDINATOR_PAGE_OPTIONS = [
+  ["dashboard", "Dashboard"],
+  ["placements", "Placements"],
+  ["supervisors", "Supervisors"],
+  ["logbooks", "Logbooks"],
+  ["evaluations", "Evaluations"],
+  ["grades", "Grades"],
+  ["reports", "Reports"],
+];
+const COORDINATOR_THEME_KEY = "uimsCoordinatorTheme";
+const COORDINATOR_DEFAULT_PAGE_KEY = "uimsCoordinatorDefaultPage";
+const COORDINATOR_REFRESH_INTERVAL_KEY = "uimsCoordinatorRefreshInterval";
+const getSavedDefaultPage = () => {
+  const savedPage = localStorage.getItem(COORDINATOR_DEFAULT_PAGE_KEY);
+  return COORDINATOR_PAGE_OPTIONS.some(([value]) => value === savedPage) ? savedPage : "dashboard";
+};
+const getInitialCoordinatorPage = (initialPage) =>
+  initialPage === "dashboard" ? getSavedDefaultPage() : initialPage;
+const getSavedRefreshInterval = () => {
+  const savedInterval = localStorage.getItem(COORDINATOR_REFRESH_INTERVAL_KEY);
+  const interval = savedInterval == null ? 30 : Number(savedInterval);
+  return [0, 15, 30, 60].includes(interval) ? interval : 30;
+};
+
 export default function OukDashboard({
   initialPage = "dashboard",
   initialPlacements = [],
@@ -728,7 +976,7 @@ export default function OukDashboard({
 }) {
   const initialSupervisorsRef = useRef(initialSupervisors);
   const refreshDataRef = useRef(null);
-  const [page, setPage] = useState(initialPage);
+  const [page, setPage] = useState(() => getInitialCoordinatorPage(initialPage));
   const [placements, setPlacements] = useState(initialPlacements);
   const [reportAnalytics, setReportAnalytics] = useState(null);
   const [departmentalReport, setDepartmentalReport] = useState(null);
@@ -745,12 +993,18 @@ export default function OukDashboard({
   const [assignmentSupervisors, setAssignmentSupervisors] = useState([]);
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(() => localStorage.getItem(COORDINATOR_THEME_KEY) === "dark");
+  const [defaultPage, setDefaultPage] = useState(getSavedDefaultPage);
+  const [refreshIntervalSeconds, setRefreshIntervalSeconds] = useState(getSavedRefreshInterval);
   const [menuOpen, setMenuOpen] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [toastShow, setToastShow] = useState(false);
   const [modal, setModal] = useState(null); // "placement" | "reject" | "supervisor"
   const [currentId, setCurrentId] = useState(null);
+  const [evaluationDetailTarget, setEvaluationDetailTarget] = useState(null);
+  const [evaluationDetail, setEvaluationDetail] = useState(null);
+  const [evaluationDetailLoading, setEvaluationDetailLoading] = useState(false);
+  const [evaluationDetailError, setEvaluationDetailError] = useState("");
   const [assignSup, setAssignSup] = useState("");
   const [reason, setReason] = useState("");
   const [form, setForm] = useState({ firstName: "", lastName: "", email: "" });
@@ -759,6 +1013,7 @@ export default function OukDashboard({
   const [evals, setEvals] = useState(initialEvaluations);
   const timer = useRef();
   const sessionExpiredRef = useRef(false);
+  const evaluationDetailRequestRef = useRef(0);
 
   useEffect(() => {
     if (!evals.length) return;
@@ -843,10 +1098,9 @@ export default function OukDashboard({
     };
 
     const loadEvaluations = async () => {
-      const [reviewResult, companyResult, supervisorResult] = await Promise.allSettled([
+      const [reviewResult, companyResult] = await Promise.allSettled([
         client.get("/evaluations/review/", requestConfig),
         client.get("/evaluations/company/", requestConfig),
-        client.get("/evaluations/supervisor/", requestConfig),
       ]);
       if (reviewResult.status === "rejected") {
         const error = reviewResult.reason;
@@ -881,9 +1135,37 @@ export default function OukDashboard({
       try {
         const reviewRows = getResults(reviewResult.value.data, "evaluations");
         const companyRows = getOptionalRows(companyResult, "company evaluations");
-        const supervisorRows = getOptionalRows(supervisorResult, "supervisor evaluations");
+        const placementIds = [...new Set(
+          [...reviewRows, ...companyRows]
+            .map(getEvaluationPlacementId)
+            .filter((placementId) => placementId != null)
+        )];
+        const detailResults = await Promise.allSettled(
+          placementIds.map((placementId) => client.get(`/evaluations/${placementId}/`, requestConfig))
+        );
         if (cancelled || controller.signal.aborted) return false;
-        const evaluations = mergeEvaluationRows(reviewRows, companyRows, supervisorRows);
+        const detailRows = [];
+        detailResults.forEach((result, index) => {
+          if (result.status === "fulfilled") {
+            const data = result.value.data;
+            if (!data || typeof data !== "object" || Array.isArray(data)) {
+              sourceErrors.push(`placement ${placementIds[index]}: Unexpected evaluation details response.`);
+              return;
+            }
+            detailRows.push({
+              ...data,
+              placement_id: placementIds[index],
+            });
+            return;
+          }
+          if (!shouldStopForExpiredSession(result.reason)) {
+            const placementId = placementIds[index];
+            sourceErrors.push(`placement ${placementId}: ${getApiErrorMessage(result.reason, "load evaluation details")}`);
+            console.error(`Could not load evaluation details for placement ${placementId}:`, result.reason);
+          }
+        });
+        if (cancelled || controller.signal.aborted) return false;
+        const evaluations = mergeEvaluationRows(reviewRows, companyRows, detailRows);
         setEvals(evaluations);
         setApiErrors((errors) => ({
           ...errors,
@@ -932,7 +1214,6 @@ export default function OukDashboard({
         }
         if (!cancelled) {
           update(data);
-          if (key === "performance report") setGrades(data.results);
           setApiErrors((errors) => ({ ...errors, [key]: "" }));
         }
       } catch (error) {
@@ -991,15 +1272,17 @@ export default function OukDashboard({
 
     refreshDataRef.current = refreshData;
     refreshData();
-    const intervalId = window.setInterval(refreshData, 30000);
+    const intervalId = refreshIntervalSeconds > 0
+      ? window.setInterval(refreshData, refreshIntervalSeconds * 1000)
+      : null;
 
     return () => {
       cancelled = true;
       controller.abort();
-      window.clearInterval(intervalId);
+      if (intervalId !== null) window.clearInterval(intervalId);
       refreshDataRef.current = null;
     };
-  }, [initialPage]);
+  }, [initialPage, refreshIntervalSeconds]);
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && setModal(null);
@@ -1014,6 +1297,28 @@ export default function OukDashboard({
     timer.current = setTimeout(() => setToastShow(false), 2800);
   };
   const go = (p) => { setPage(p); setMenuOpen(false); window.scrollTo(0, 0); };
+  const updateTheme = (isDark) => {
+    setDark(isDark);
+    localStorage.setItem(COORDINATOR_THEME_KEY, isDark ? "dark" : "light");
+  };
+  const updateDefaultPage = (nextPage) => {
+    setDefaultPage(nextPage);
+    localStorage.setItem(COORDINATOR_DEFAULT_PAGE_KEY, nextPage);
+    toast("Default dashboard page saved in this browser.");
+  };
+  const updateRefreshInterval = (seconds) => {
+    setRefreshIntervalSeconds(seconds);
+    localStorage.setItem(COORDINATOR_REFRESH_INTERVAL_KEY, String(seconds));
+    toast("Refresh preference saved in this browser.");
+  };
+  const resetPreferences = () => {
+    updateTheme(false);
+    setDefaultPage("dashboard");
+    localStorage.setItem(COORDINATOR_DEFAULT_PAGE_KEY, "dashboard");
+    setRefreshIntervalSeconds(30);
+    localStorage.setItem(COORDINATOR_REFRESH_INTERVAL_KEY, "30");
+    toast("Settings restored to defaults.");
+  };
   const match = (...vals) => vals.filter((v) => v != null).join(" ").toLowerCase().includes(query.toLowerCase());
 
   const pendingList = placements.filter((x) => x.status === "pending");
@@ -1161,6 +1466,38 @@ export default function OukDashboard({
       toast(getApiErrorMessage(error, "finalise this grade"));
     }
   };
+  const openEvaluationDetails = async (evaluation) => {
+    const placementId = Number(evaluation.placementId);
+    if (!Number.isInteger(placementId) || placementId < 1) {
+      return toast("Could not identify the placement for this evaluation.");
+    }
+
+    const requestId = ++evaluationDetailRequestRef.current;
+    setEvaluationDetailTarget(evaluation);
+    setEvaluationDetail(null);
+    setEvaluationDetailError("");
+    setEvaluationDetailLoading(true);
+    setModal("evaluation-details");
+    try {
+      const { data } = await client.get(`/evaluations/${placementId}/`);
+      if (!data || typeof data !== "object") {
+        throw new Error("Unexpected evaluation detail response.");
+      }
+      if (evaluationDetailRequestRef.current === requestId) setEvaluationDetail(data);
+    } catch (error) {
+      console.error("Could not load evaluation details:", error);
+      if (evaluationDetailRequestRef.current === requestId) {
+        setEvaluationDetailError(getApiErrorMessage(error, "load evaluation details"));
+      }
+    } finally {
+      if (evaluationDetailRequestRef.current === requestId) setEvaluationDetailLoading(false);
+    }
+  };
+  const closeEvaluationDetails = () => {
+    evaluationDetailRequestRef.current += 1;
+    setEvaluationDetailLoading(false);
+    setModal(null);
+  };
   const manageSup = (s) =>
     window.alert(`${s.name}\n${s.email}\n\nStudents: ${s.students}\nActive placements: ${s.active}`);
   const signInAgain = () => {
@@ -1192,7 +1529,7 @@ export default function OukDashboard({
         {navBtn("evaluations", "✓ \u00a0 Evaluations")}
         {navBtn("grades", "★ \u00a0 Grades")}
         {navBtn("reports", "▥ \u00a0 Reports")}
-        <button className="nav" type="button" onClick={() => toast("Settings opened.")}>⚙ &nbsp; Settings</button>
+        {navBtn("settings", "⚙ \u00a0 Settings")}
       </aside>
 
       <main className="main">
@@ -1215,7 +1552,7 @@ export default function OukDashboard({
             >
               {isRefreshing ? "…" : "⟳"}
             </button>
-            <button className="icon" type="button" aria-label="Toggle dark mode" onClick={() => setDark((d) => !d)}>◐</button>
+            <button className="icon" type="button" aria-label="Toggle dark mode" onClick={() => updateTheme(!dark)}>◐</button>
             <div className="profile">
               <div className="avatar">{initials(user.full_name || user.name || "Coordinator")}</div>
               <span><b>{user.full_name || user.name || "Coordinator"}</b><br /><small className="muted">{user.email || "Internship Office"}</small></span>
@@ -1373,7 +1710,7 @@ export default function OukDashboard({
             <section>
               <div className="header"><div><h1>Evaluation Oversight</h1><div className="muted">Track internship evaluation progress.</div></div></div>
               <div className="card">
-                <Table heads={["Student", "Company", "Supervisor", "Company Score", "Supervisor Score", "Status", "Submitted", "Action"]}>
+                <Table heads={["Student", "Company", "Supervisor", "Company Score", "UIMS Supervisor Marks", "Status", "Submitted", "Action"]}>
                   {evals.filter((x) => match(x.student, x.company, x.supervisor, x.status)).map((x) => (
                     <tr key={x.id}>
                       <td>{x.student}</td><td>{x.company}</td><td>{x.supervisor || "—"}</td>
@@ -1381,6 +1718,9 @@ export default function OukDashboard({
                       <td><Status cls={statusClass(x.status)}>{x.status}</Status></td>
                       <td>{x.submitted || "—"}</td>
                       <td>
+                        {x.placementId && (
+                          <button className="action" type="button" onClick={() => openEvaluationDetails(x)}>View marks</button>
+                        )}
                         {x.readyToFinalise && x.placementId
                           ? <button className="action" type="button" onClick={() => finaliseGrade({
                               placement_id: x.placementId,
@@ -1407,7 +1747,7 @@ export default function OukDashboard({
             <section>
               <div className="header"><div><h1>Intern Grades</h1><div className="muted">Review performance scores and finalise grades.</div></div></div>
               <div className="card">
-                <Table heads={["Student", "Company", "Supervisor", "Company Score", "Supervisor Score", "Final Score", "Grade", "Action"]}>
+                <Table heads={["Student", "Company", "Supervisor", "Company Score", "UIMS Supervisor Marks", "Final Score", "Grade", "Action"]}>
                   {grades.filter((g) => match(g.student_name, g.company, g.supervisor, g.student_id)).map((g) => {
                     const matchingPlacements = placements.filter((placement) =>
                       placement.studentId === g.student_id &&
@@ -1422,7 +1762,7 @@ export default function OukDashboard({
                       <tr key={`${g.student_id}-${g.company}`}>
                         <td><b>{g.student_name}</b></td><td>{g.company}</td><td>{g.supervisor || "—"}</td>
                         <td>{g.company_score ?? "—"}</td><td>{g.supervisor_score ?? "—"}</td><td><b>{g.final_score ?? "—"}</b></td>
-                        <td><Status cls={g.finalised_at ? "completed" : "pending"}>{g.letter_grade || "Pending"}</Status></td>
+                        <td><Status cls={g.finalised_at ? "completed" : "pending"}>{getLetterGrade(g, g.final_score) || "Pending"}</Status></td>
                         <td>
                           {g.finalised_at
                             ? <span className="muted">Finalised</span>
@@ -1434,6 +1774,83 @@ export default function OukDashboard({
                     );
                   })}
                 </Table>
+              </div>
+            </section>
+          )}
+
+          {page === "settings" && (
+            <section>
+              <div className="header">
+                <div>
+                  <h1>Settings</h1>
+                  <div className="muted">Manage your coordinator account and dashboard preferences.</div>
+                </div>
+              </div>
+              <div className="settings-grid">
+                <div className="card settings-card">
+                  <h2>Coordinator account</h2>
+                  <div className="muted">Account details provided by the UIMS service.</div>
+                  <div className="settings-field">
+                    <span className="muted">Name</span>
+                    <strong>{user.full_name || user.name || "Coordinator"}</strong>
+                  </div>
+                  <div className="settings-field">
+                    <span className="muted">Email</span>
+                    <strong>{user.email || "—"}</strong>
+                  </div>
+                  <div className="settings-field">
+                    <span className="muted">Role</span>
+                    <strong>{user.role || "Coordinator"}</strong>
+                  </div>
+                </div>
+
+                <div className="card settings-card">
+                  <h2>Dashboard preferences</h2>
+                  <div className="muted">Preferences are saved in this browser.</div>
+                  <div className="settings-field">
+                    <label htmlFor="coordinator-theme"><b>Appearance</b></label>
+                    <div className="muted">Choose a light or dark dashboard theme.</div>
+                    <select
+                      className="settings-control"
+                      id="coordinator-theme"
+                      value={dark ? "dark" : "light"}
+                      onChange={(event) => updateTheme(event.target.value === "dark")}
+                    >
+                      <option value="light">Light</option>
+                      <option value="dark">Dark</option>
+                    </select>
+                  </div>
+                  <div className="settings-field">
+                    <label htmlFor="coordinator-default-page"><b>Default landing page</b></label>
+                    <div className="muted">Open this page when you enter the coordinator dashboard.</div>
+                    <select
+                      className="settings-control"
+                      id="coordinator-default-page"
+                      value={defaultPage}
+                      onChange={(event) => updateDefaultPage(event.target.value)}
+                    >
+                      {COORDINATOR_PAGE_OPTIONS.map(([value, label]) => (
+                        <option key={value} value={value}>{label}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="settings-field">
+                    <label htmlFor="coordinator-refresh-interval"><b>Automatic data refresh</b></label>
+                    <div className="muted">Choose how often dashboard data refreshes in the background.</div>
+                    <select
+                      className="settings-control"
+                      id="coordinator-refresh-interval"
+                      value={refreshIntervalSeconds}
+                      onChange={(event) => updateRefreshInterval(Number(event.target.value))}
+                    >
+                      <option value={0}>Off</option>
+                      <option value={15}>Every 15 seconds</option>
+                      <option value={30}>Every 30 seconds</option>
+                      <option value={60}>Every minute</option>
+                    </select>
+                  </div>
+                  <button className="btn secondary" type="button" onClick={resetPreferences}>Restore defaults</button>
+                </div>
               </div>
             </section>
           )}
@@ -1517,7 +1934,7 @@ export default function OukDashboard({
                       <tr key={item.placement_id}>
                         <td>{item.student_name}</td><td>{item.student_id}</td><td>{item.company}</td><td><Status cls={statusClass(item.status)}>{item.status}</Status></td>
                         <td>{item.supervisor || "—"}</td><td>{[item.internship_start, item.internship_end].filter(Boolean).join(" - ") || "—"}</td>
-                        <td>{item.final_grade || "—"}{item.final_score != null ? ` (${item.final_score})` : ""}</td>
+                        <td>{getLetterGrade(item, item.final_score) || "—"}{item.final_score != null ? ` (${item.final_score})` : ""}</td>
                       </tr>
                     ))}
                   </Table>
@@ -1540,7 +1957,7 @@ export default function OukDashboard({
                     {(performanceReport?.results || grades).filter((item) => match(item.student_name, item.student_id, item.program, item.company, item.supervisor, item.letter_grade)).map((item) => (
                       <tr key={`${item.student_id}-${item.company}`}>
                         <td>{item.student_name}</td><td>{item.student_id}</td><td>{item.program}</td><td>{item.company}</td>
-                        <td>{item.supervisor}</td><td>{item.company_score}</td><td>{item.supervisor_score}</td><td>{item.final_score}</td><td>{item.letter_grade}</td>
+                        <td>{item.supervisor}</td><td>{item.company_score}</td><td>{item.supervisor_score}</td><td>{item.final_score}</td><td>{getLetterGrade(item, item.final_score) || "—"}</td>
                       </tr>
                     ))}
                   </Table>
@@ -1655,6 +2072,28 @@ export default function OukDashboard({
             <label htmlFor="semail">Email</label>
             <input id="semail" type="email" autoComplete="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           </div>
+        </Modal>
+      )}
+
+      {modal === "evaluation-details" && (
+        <Modal
+          title={`Evaluation Details${evaluationDetailTarget?.student ? ` — ${evaluationDetailTarget.student}` : ""}`}
+          onClose={closeEvaluationDetails}
+          footer={<button className="btn secondary" type="button" onClick={closeEvaluationDetails}>Close</button>}
+        >
+          {evaluationDetailLoading && <p role="status">Loading posted marks…</p>}
+          {evaluationDetailError && (
+            <div role="alert">
+              <p>{evaluationDetailError}</p>
+              <button className="action" type="button" onClick={() => openEvaluationDetails(evaluationDetailTarget)}>Try again</button>
+            </div>
+          )}
+          {evaluationDetail && Object.entries(evaluationDetail).map(([key, value]) => (
+            <section className="evaluation-detail-group" key={key}>
+              <h4>{evaluationDetailLabel(key)}</h4>
+              <EvaluationDetailValue value={value} />
+            </section>
+          ))}
         </Modal>
       )}
 
