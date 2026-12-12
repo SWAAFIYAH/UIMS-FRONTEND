@@ -544,6 +544,12 @@ const getResults = (data, resource) => {
   if (Array.isArray(data?.results)) return data.results;
   throw new Error(`Unexpected ${resource} response: expected a results array.`);
 };
+const getEvaluationResults = (data, resource) => {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.results)) return data.results;
+  if (data && typeof data === "object" && !Array.isArray(data)) return [data];
+  throw new Error(`Unexpected ${resource} response: expected an evaluation object or array.`);
+};
 const mapPlacement = (placement) => ({
   id: placement.id,
   studentId: placement.student_id,
@@ -566,11 +572,23 @@ const mapLogbook = (entry) => ({
   status: entry.status || entry.logbook_status || "—",
 });
 const mapEvaluation = (evaluation) => {
-  const supervisorScore = evaluation.supervisor_score ?? evaluation.raw_score;
+  const companyEvaluation = evaluation.company_evaluation ?? {};
+  const supervisorEvaluation = evaluation.supervisor_evaluation ?? {};
+  const finalGrade = evaluation.final_grade ?? {};
+  const companyScore = evaluation.company_score
+    ?? evaluation.company_points
+    ?? companyEvaluation.company_score
+    ?? companyEvaluation.total_score;
+  const supervisorScore = evaluation.supervisor_score
+    ?? evaluation.supervisor_points
+    ?? supervisorEvaluation.supervisor_score
+    ?? supervisorEvaluation.total_score
+    ?? evaluation.raw_score;
+  const finalScore = evaluation.final_score ?? finalGrade.final_score;
   const status = String(evaluation.status || evaluation.evaluation_status || evaluation.overall_status || "").toLowerCase();
-  const isFinalised = Boolean(evaluation.finalised_at || evaluation.is_finalised)
+  const isFinalised = Boolean(evaluation.finalised_at || finalGrade.finalised_at || evaluation.is_finalised)
     || ["finalised", "finalized"].includes(status);
-  const hasBothScores = evaluation.company_score != null && supervisorScore != null;
+  const hasBothScores = companyScore != null && supervisorScore != null;
 
   return {
     ...evaluation,
@@ -578,12 +596,26 @@ const mapEvaluation = (evaluation) => {
     placementId: evaluation.placement_id
       ?? (typeof evaluation.placement === "object" ? evaluation.placement?.id : evaluation.placement)
       ?? evaluation.id,
+    company_score: companyScore,
     supervisor_score: supervisorScore,
+    final_score: finalScore,
+    letter_grade: evaluation.letter_grade ?? finalGrade.letter_grade,
+    finalised_at: evaluation.finalised_at ?? finalGrade.finalised_at,
+    company_evaluation: companyEvaluation,
+    supervisor_evaluation: supervisorEvaluation,
+    company_remarks: evaluation.company_remarks ?? companyEvaluation.remarks,
+    supervisor_remarks: evaluation.supervisor_remarks ?? supervisorEvaluation.remarks,
+    coordinator_remarks: evaluation.coordinator_remarks ?? finalGrade.coordinator_remarks,
     student: evaluation.student_name || evaluation.student || "—",
     company: evaluation.company_name || evaluation.company || "—",
     supervisor: evaluation.supervisor_name || evaluation.supervisor || "—",
     status: evaluation.status || evaluation.evaluation_status || evaluation.overall_status || "Unknown",
-    submitted: evaluation.submitted_at || evaluation.submission_date || evaluation.created_at || "—",
+    submitted: evaluation.submitted_at
+      || evaluation.submission_date
+      || evaluation.created_at
+      || companyEvaluation.submitted_at
+      || supervisorEvaluation.submitted_at
+      || "—",
     readyToFinalise: hasBothScores
       && !isFinalised
       && (evaluation.ready_to_finalise == null || evaluation.ready_to_finalise === true),
@@ -747,10 +779,16 @@ export default function OukDashboard({
       return sessionExpiredRef.current || controller.signal.aborted;
     };
 
-    const loadResource = async (key, endpoint, update, map = (value) => value) => {
+    const loadResource = async (
+      key,
+      endpoint,
+      update,
+      map = (value) => value,
+      parseResults = getResults,
+    ) => {
       try {
         const { data } = await client.get(endpoint, requestConfig);
-        const results = getResults(data, key);
+        const results = parseResults(data, key);
         if (!cancelled) {
           update(results.map(map));
           setApiErrors((errors) => ({ ...errors, [key]: "" }));
@@ -838,7 +876,13 @@ export default function OukDashboard({
           requests.push(
             loadResource("placements", "/internships/placements/all/", setPlacements, mapPlacement),
             loadResource("logbooks", "/logbooks/overview/", setLogs, mapLogbook),
-            loadResource("evaluations", "/evaluations/review/", setEvals, mapEvaluation),
+            loadResource(
+              "evaluations",
+              "/evaluations/review/",
+              setEvals,
+              mapEvaluation,
+              getEvaluationResults,
+            ),
           );
         }
         await Promise.all(requests);
@@ -1265,10 +1309,12 @@ export default function OukDashboard({
             <section>
               <div className="header"><div><h1>Evaluation Oversight</h1><div className="muted">Track internship evaluation progress.</div></div></div>
               <div className="card">
-                <Table heads={["Student", "Company", "Supervisor", "Status", "Submitted", "Action"]}>
+                <Table heads={["Student", "Company", "Supervisor", "Company Score", "Supervisor Score", "Company Feedback", "Supervisor Feedback", "Status", "Submitted", "Action"]}>
                   {evals.filter((x) => match(x.student, x.company, x.supervisor, x.status)).map((x) => (
                     <tr key={x.id}>
                       <td>{x.student}</td><td>{x.company}</td><td>{x.supervisor || "—"}</td>
+                      <td>{x.company_score ?? "—"}</td><td>{x.supervisor_score ?? "—"}</td>
+                      <td>{x.company_remarks || "—"}</td><td>{x.supervisor_remarks || "—"}</td>
                       <td><Status cls={statusClass(x.status)}>{x.status}</Status></td>
                       <td>{x.submitted || "—"}</td>
                       <td>

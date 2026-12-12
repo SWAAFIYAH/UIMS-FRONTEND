@@ -1,6 +1,25 @@
 import { useState, useEffect, useRef, Children } from "react";
 import client from "../api/client";
 
+const COMPANY_CRITERIA = [
+  { field: "punctuality", label: "Punctuality" },
+  { field: "communication", label: "Communication" },
+  { field: "technical_skills", label: "Technical Skills" },
+  { field: "teamwork", label: "Teamwork" },
+  { field: "initiative", label: "Initiative" },
+  { field: "overall_performance", label: "Overall Performance" },
+];
+
+const createCompanyEvaluationForm = () => ({
+  punctuality: "",
+  communication: "",
+  technical_skills: "",
+  teamwork: "",
+  initiative: "",
+  overall_performance: "",
+  remarks: "",
+});
+
 const css = `
 .sd {
   --p: #0b3d91;
@@ -637,7 +656,7 @@ export function AssignedStudentsDashboard() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [evaluationModal, setEvaluationModal] = useState(null);
-  const [evaluationForm, setEvaluationForm] = useState({ company_score: "", remarks: "" });
+  const [evaluationForm, setEvaluationForm] = useState(createCompanyEvaluationForm);
   const [savingEvaluation, setSavingEvaluation] = useState(false);
   const [toastMsg, setToastMsg] = useState("");
   const [toastShow, setToastShow] = useState(false);
@@ -734,28 +753,44 @@ export function AssignedStudentsDashboard() {
       toast("A company evaluation has already been submitted for this student.");
       return;
     }
-    setEvaluationForm({ company_score: "", remarks: "" });
+    setEvaluationForm(createCompanyEvaluationForm());
     setEvaluationModal(student);
   };
 
   const submitCompanyEvaluation = async () => {
     if (!evaluationModal) return;
-    const score = Number(evaluationForm.company_score);
-    if (!Number.isFinite(score) || score < 0 || score > 60) {
-      toast("Enter a company score from 0 to 60.");
+    const criteria = COMPANY_CRITERIA.map(({ field }) => ({
+      field,
+      score: Number(evaluationForm[field]),
+    }));
+    if (criteria.some(({ field, score }) =>
+      evaluationForm[field] === "" || !Number.isFinite(score) || score < 0 || score > 10
+    )) {
+      toast("Enter every company criterion from 0 to 10.");
       return;
     }
+    const score = criteria.reduce((sum, item) => sum + item.score, 0);
 
     setSavingEvaluation(true);
     try {
+      const detailedScores = Object.fromEntries(
+        criteria.map(({ field, score: criterionScore }) => [field, criterionScore])
+      );
       await client.post("/evaluations/company/", {
         placement: evaluationModal.id,
+        ...detailedScores,
         company_score: score,
         remarks: evaluationForm.remarks.trim(),
       });
       setCompanyEvaluations((evaluations) => [
         ...evaluations,
-        { placement_id: evaluationModal.id, company_score: score, remarks: evaluationForm.remarks.trim() },
+        {
+          placement_id: evaluationModal.id,
+          ...detailedScores,
+          company_score: score,
+          total_score: score,
+          remarks: evaluationForm.remarks.trim(),
+        },
       ]);
       setEvaluationModal(null);
       toast("Company evaluation submitted successfully.");
@@ -916,21 +951,23 @@ export function AssignedStudentsDashboard() {
               <b>{evaluationModal.studentId || "—"}</b>
             </div>
           </div>
-          <div className="formgroup">
-            <label htmlFor="company-evaluation-score">Company Score (0-60)</label>
-            <input
-              id="company-evaluation-score"
-              type="number"
-              min="0"
-              max="60"
-              step="0.01"
-              value={evaluationForm.company_score}
-              onChange={(event) => setEvaluationForm((form) => ({
-                ...form,
-                company_score: event.target.value,
-              }))}
-            />
-          </div>
+          {COMPANY_CRITERIA.map(({ field, label }) => (
+            <div className="formgroup" key={field}>
+              <label htmlFor={`company-evaluation-${field}`}>{label} (0-10)</label>
+              <input
+                id={`company-evaluation-${field}`}
+                type="number"
+                min="0"
+                max="10"
+                step="1"
+                value={evaluationForm[field]}
+                onChange={(event) => setEvaluationForm((form) => ({
+                  ...form,
+                  [field]: event.target.value,
+                }))}
+              />
+            </div>
+          ))}
           <div className="formgroup">
             <label htmlFor="company-evaluation-remarks">Remarks</label>
             <textarea

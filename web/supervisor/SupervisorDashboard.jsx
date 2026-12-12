@@ -16,11 +16,30 @@ import {
 } from '../src/api/supervisorApi';
 
 const createRubricScores = () => [
-  { id: 1, title: "Technical & Domain Competency", description: "Application of computing concepts and execution of assigned tasks.", score: null },
-  { id: 2, title: "Professionalism & Work Ethic", description: "Punctuality, communication skills, and professional integrity.", score: null },
-  { id: 3, title: "Problem Solving & Initiative", description: "Ability to analyze technical challenges and propose solutions.", score: null },
-  { id: 4, title: "Adaptability & Team Collaboration", description: "Integration into technical teams and response to feedback.", score: null },
+  { id: 1, field: "learning_ability", title: "Technical & Domain Competency", description: "Application of computing concepts and execution of assigned tasks.", score: null },
+  { id: 2, field: "professionalism", title: "Professionalism & Work Ethic", description: "Punctuality, communication skills, and professional integrity.", score: null },
+  { id: 3, field: "problem_solving", title: "Problem Solving & Initiative", description: "Ability to analyze technical challenges and propose solutions.", score: null },
+  { id: 4, field: "overall_assessment", title: "Adaptability & Team Collaboration", description: "Integration into technical teams and response to feedback.", score: null },
 ];
+
+const COMPANY_CRITERIA = [
+  { field: "punctuality", label: "Punctuality" },
+  { field: "communication", label: "Communication" },
+  { field: "technical_skills", label: "Technical Skills" },
+  { field: "teamwork", label: "Teamwork" },
+  { field: "initiative", label: "Initiative" },
+  { field: "overall_performance", label: "Overall Performance" },
+];
+
+const createCompanyEvaluationForm = () => ({
+  punctuality: "",
+  communication: "",
+  technical_skills: "",
+  teamwork: "",
+  initiative: "",
+  overall_performance: "",
+  remarks: "",
+});
 
 const getOverallGrade = (score) => {
   if (score >= 70) return "A (First Class)";
@@ -34,6 +53,19 @@ const getPlacementId = (evaluation) => {
   const placement = evaluation?.placement;
   return Number(evaluation?.placement_id ?? (typeof placement === 'object' ? placement?.id : placement));
 };
+
+const getCompanyScore = (evaluation) => Number(
+  evaluation?.company_score
+  ?? evaluation?.company_points
+  ?? evaluation?.total_score
+);
+
+const getSupervisorScore = (evaluation) => Number(
+  evaluation?.supervisor_score
+  ?? evaluation?.supervisor_points
+  ?? evaluation?.total_score
+  ?? evaluation?.raw_score
+);
 
 function SupervisorDashboard() {
   // Navigation tab state: 'dashboard' | 'placements' | 'logbooks' | 'visits' | 'students' | 'assessment' | 'reports'
@@ -74,7 +106,7 @@ function SupervisorDashboard() {
   const [currentStudent, setCurrentStudent] = useState(null);
   const [rubricScores, setRubricScores] = useState(createRubricScores);
   const [remarks, setRemarks] = useState('');
-  const [companyEvaluationForm, setCompanyEvaluationForm] = useState({ company_score: '', remarks: '' });
+  const [companyEvaluationForm, setCompanyEvaluationForm] = useState(createCompanyEvaluationForm);
   const [savingCompanyEvaluation, setSavingCompanyEvaluation] = useState(false);
   const [savingSupervisorEvaluation, setSavingSupervisorEvaluation] = useState(false);
   const [evaluationError, setEvaluationError] = useState('');
@@ -176,13 +208,11 @@ function SupervisorDashboard() {
   const companyAssessmentSubmitted = Boolean(companyEvaluation);
   const schoolAssessmentSubmitted = Boolean(supervisorEvaluation);
   const selectedPlacementFinalised = finalisedPlacements.has(selectedPlacementId);
-  const submittedSchoolScore = Number(
-    supervisorEvaluation?.supervisor_score ?? supervisorEvaluation?.raw_score
-  );
+  const submittedSchoolScore = getSupervisorScore(supervisorEvaluation);
   const displayedSchoolScore = schoolAssessmentSubmitted && Number.isFinite(submittedSchoolScore)
     ? submittedSchoolScore
     : totalRawScore;
-  const companyScore = Number(companyEvaluation?.company_score);
+  const companyScore = getCompanyScore(companyEvaluation);
   const combinedScore = companyAssessmentSubmitted && Number.isFinite(companyScore)
     ? companyScore + displayedSchoolScore
     : null;
@@ -278,14 +308,20 @@ function SupervisorDashboard() {
   async function handleCompanyEvaluationSubmit(event) {
     event.preventDefault();
     const placementId = Number(currentStudent?.placement_id || currentStudent?.id);
-    const companyScore = Number(companyEvaluationForm.company_score);
+    const companyCriteria = COMPANY_CRITERIA.map(({ field }) => ({
+      field,
+      score: Number(companyEvaluationForm[field]),
+    }));
+    const companyScore = companyCriteria.reduce((sum, item) => sum + item.score, 0);
 
     if (!Number.isInteger(placementId) || placementId <= 0) {
       alert("Select a valid assigned placement before entering the company assessment.");
       return;
     }
-    if (!Number.isFinite(companyScore) || companyScore < 0 || companyScore > 60) {
-      alert("Enter a company assessment score from 0 to 60.");
+    if (companyCriteria.some(({ field, score }) =>
+      companyEvaluationForm[field] === "" || !Number.isFinite(score) || score < 0 || score > 10
+    )) {
+      alert("Enter every company assessment criterion from 0 to 10.");
       return;
     }
     if (companyEvaluations.some((evaluation) => getPlacementId(evaluation) === placementId)) {
@@ -296,16 +332,27 @@ function SupervisorDashboard() {
     setSavingCompanyEvaluation(true);
     setEvaluationError('');
     try {
+      const detailedScores = Object.fromEntries(
+        companyCriteria.map(({ field, score }) => [field, score])
+      );
       const evaluation = await submitCompanyEvaluation({
         placement: placementId,
+        ...detailedScores,
         company_score: companyScore,
         remarks: companyEvaluationForm.remarks.trim(),
       });
       setCompanyEvaluations((evaluations) => [
         ...evaluations,
-        { ...(evaluation || {}), placement_id: placementId, company_score: companyScore, remarks: companyEvaluationForm.remarks.trim() },
+        {
+          ...(evaluation || {}),
+          ...detailedScores,
+          placement_id: placementId,
+          company_score: companyScore,
+          total_score: companyScore,
+          remarks: companyEvaluationForm.remarks.trim(),
+        },
       ]);
-      setCompanyEvaluationForm({ company_score: '', remarks: '' });
+      setCompanyEvaluationForm(createCompanyEvaluationForm());
       alert("Company supervisor marks recorded. You can now enter your UIMS supervisor assessment.");
     } catch (err) {
       console.error("Error submitting company assessment:", err);
@@ -339,7 +386,7 @@ function SupervisorDashboard() {
       alert("A school-supervisor assessment has already been submitted for this placement.");
       return;
     }
-    const companyScore = Number(companyEvaluation?.company_score);
+    const companyScore = getCompanyScore(companyEvaluation);
     if (!Number.isFinite(companyScore) || companyScore < 0 || companyScore > 60) {
       setEvaluationError("The company assessment score is missing or invalid. Record the company marks before submitting your assessment.");
       return;
@@ -352,6 +399,12 @@ function SupervisorDashboard() {
       const overallGrade = getOverallGrade(overallScore);
       const evaluation = await submitSupervisorEvaluation({
         placement: placementId,
+        learning_ability: rubricScores.find((item) => item.field === "learning_ability")?.score ?? 0,
+        professionalism: rubricScores.find((item) => item.field === "professionalism")?.score ?? 0,
+        communication: 0,
+        problem_solving: rubricScores.find((item) => item.field === "problem_solving")?.score ?? 0,
+        logbook_quality: 0,
+        overall_assessment: rubricScores.find((item) => item.field === "overall_assessment")?.score ?? 0,
         raw_score: totalRawScore,
         percentage: calculatedPercent,
         grade: overallGrade,
@@ -383,7 +436,7 @@ function SupervisorDashboard() {
     setActiveTab('assessment');
     setRubricScores(createRubricScores());
     setRemarks('');
-    setCompanyEvaluationForm({ company_score: '', remarks: '' });
+    setCompanyEvaluationForm(createCompanyEvaluationForm());
     setEvaluationError('');
     try {
       const entries = await fetchStudentLogbookEntries(student.placement_id);
@@ -833,7 +886,7 @@ function SupervisorDashboard() {
                     </div>
                     {companyAssessmentSubmitted ? (
                       <div>
-                        <p><strong>Company score:</strong> {companyEvaluation.company_score} / 60</p>
+                        <p><strong>Company score:</strong> {getCompanyScore(companyEvaluation)} / 60</p>
                         {companyEvaluation.remarks && (
                           <p style={{ marginTop: '0.5rem' }}>
                             <strong>Company feedback:</strong> {companyEvaluation.remarks}
@@ -842,23 +895,25 @@ function SupervisorDashboard() {
                       </div>
                     ) : (
                       <form onSubmit={handleCompanyEvaluationSubmit}>
-                        <div className="remarks-box">
-                          <label htmlFor="company-assessment-score">Company supervisor marks (0-60)</label>
-                          <input
-                            id="company-assessment-score"
-                            className="form-input"
-                            type="number"
-                            min="0"
-                            max="60"
-                            step="0.01"
-                            required
-                            value={companyEvaluationForm.company_score}
-                            onChange={(event) => setCompanyEvaluationForm((form) => ({
-                              ...form,
-                              company_score: event.target.value,
-                            }))}
-                          />
-                        </div>
+                        {COMPANY_CRITERIA.map(({ field, label }) => (
+                          <div className="remarks-box" key={field}>
+                            <label htmlFor={`company-assessment-${field}`}>{label} (0-10)</label>
+                            <input
+                              id={`company-assessment-${field}`}
+                              className="form-input"
+                              type="number"
+                              min="0"
+                              max="10"
+                              step="1"
+                              required
+                              value={companyEvaluationForm[field]}
+                              onChange={(event) => setCompanyEvaluationForm((form) => ({
+                                ...form,
+                                [field]: event.target.value,
+                              }))}
+                            />
+                          </div>
+                        ))}
                         <div className="remarks-box">
                           <label htmlFor="company-assessment-remarks">Company supervisor feedback</label>
                           <textarea
@@ -891,7 +946,7 @@ function SupervisorDashboard() {
                       <div className="score-breakdown" style={{ marginTop: '1rem' }}>
                         <div className="breakdown-row">
                           <span>Company (out of 60)</span>
-                          <strong>{companyEvaluation.company_score}</strong>
+                          <strong>{getCompanyScore(companyEvaluation)}</strong>
                         </div>
                         <div className="breakdown-row">
                           <span>School supervisor (out of 40)</span>
@@ -901,7 +956,7 @@ function SupervisorDashboard() {
                           <div className="breakdown-row">
                             <span>Combined score (out of 100)</span>
                             <strong>
-                              {Number(companyEvaluation.company_score) + displayedSchoolScore}
+                              {getCompanyScore(companyEvaluation) + displayedSchoolScore}
                             </strong>
                           </div>
                         )}
@@ -984,13 +1039,13 @@ function SupervisorDashboard() {
                           </div>
                           <div className="breakdown-row">
                             <span>Company assessment:</span>
-                            <strong>{companyAssessmentSubmitted ? `${companyEvaluation.company_score} / 60` : "Pending"}</strong>
+                            <strong>{companyAssessmentSubmitted ? `${getCompanyScore(companyEvaluation)} / 60` : "Pending"}</strong>
                           </div>
                           {companyAssessmentSubmitted && (
                             <>
                               <div className="breakdown-row">
                                 <span>Combined points:</span>
-                                <strong>{Number(companyEvaluation.company_score) + displayedSchoolScore} / 100</strong>
+                                <strong>{getCompanyScore(companyEvaluation) + displayedSchoolScore} / 100</strong>
                               </div>
                               <div className="breakdown-row">
                                 <span>Provisional overall rating:</span>
