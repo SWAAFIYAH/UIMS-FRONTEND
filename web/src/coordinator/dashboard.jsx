@@ -678,9 +678,10 @@ const safeEvaluationValue = (value) =>
   value && typeof value === "object" ? displayEvaluationValue(value) : value;
 const LETTER_GRADE_PATTERN = /^[A-F][+-]?$/i;
 const getLetterGrade = (evaluation, finalScore) => {
+  const finalGrade = evaluation?.final_grade;
   const candidates = [
     evaluation?.letter_grade,
-    evaluation?.final_grade,
+    typeof finalGrade === "object" ? finalGrade?.letter_grade : finalGrade,
     evaluation?.grade,
   ];
   const validLetter = candidates
@@ -700,6 +701,7 @@ const mapEvaluation = (evaluation) => {
   const placementId = getEvaluationPlacementId(evaluation);
   const companyEvaluation = evaluation.company_evaluation ?? evaluation.company_assessment;
   const supervisorEvaluation = evaluation.supervisor_evaluation ?? evaluation.supervisor_assessment;
+  const finalGrade = evaluation.final_grade;
   const weightedPoints = evaluation.weighted_points ?? evaluation.weighted_scores;
   const companyScore = getEvaluationScore(companyEvaluation, ["company_score", "company_marks"])
     ?? getEvaluationScore(evaluation, ["company_score", "company_marks"])
@@ -756,8 +758,14 @@ const mapEvaluation = (evaluation) => {
       "points",
       "value",
     ]);
-  const finalisedAt = evaluation.finalised_at ?? evaluation.finalized_at;
-  const finalScore = safeEvaluationValue(evaluation.final_score ?? evaluation.final_weighted_score);
+  const finalisedAt = evaluation.finalised_at
+    ?? evaluation.finalized_at
+    ?? (typeof finalGrade === "object" ? finalGrade?.finalised_at ?? finalGrade?.finalized_at : undefined);
+  const finalScore = safeEvaluationValue(
+    evaluation.final_score
+    ?? evaluation.final_weighted_score
+    ?? (typeof finalGrade === "object" ? finalGrade?.final_score : undefined)
+  );
   return {
     ...evaluation,
     id: evaluation.id ?? placementId ?? `${evaluation.student_id ?? evaluation.student_name ?? "evaluation"}-${evaluation.company ?? evaluation.company_name ?? ""}`,
@@ -1102,10 +1110,9 @@ export default function OukDashboard({
     };
 
     const loadEvaluations = async () => {
-      const [reviewResult, companyResult, supervisorResult] = await Promise.allSettled([
+      const [reviewResult, companyResult] = await Promise.allSettled([
         client.get("/evaluations/review/", requestConfig),
         client.get("/evaluations/company/", requestConfig),
-        client.get("/evaluations/supervisor/", requestConfig),
       ]);
       if (reviewResult.status === "rejected") {
         const error = reviewResult.reason;
@@ -1140,7 +1147,7 @@ export default function OukDashboard({
       try {
         const reviewRows = getResults(reviewResult.value.data, "evaluations");
         const companyRows = getOptionalRows(companyResult, "company evaluations");
-        const supervisorRows = getOptionalRows(supervisorResult, "supervisor evaluations");
+        const supervisorRows = [];
         const placementIds = [...new Set(
           [...reviewRows, ...companyRows, ...supervisorRows]
             .map(getEvaluationPlacementId)
