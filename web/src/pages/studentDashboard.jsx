@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import "./studentDashboard.css";
 import logo from "../assets/logo.png";
 import SubmitPlacementForm from "./submitPlacementForm";
-import SubmitLogbookForm from "./SubmitLogbookForm";
+import SubmitLogbookForm from "./submitLogbookForm";
 import client from "../api/client";
 import EvaluationsPage from "./evaluationsPage";
 
