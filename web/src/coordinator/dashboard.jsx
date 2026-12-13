@@ -229,21 +229,20 @@ const css = `
 }
 
 .content::after{
-  content:"© 2026 University Information Management System (UIMS). All rights reserved.   Support   Privacy Policy";
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  flex-wrap:wrap;
-  gap:12px;
+  content:"© 2026 University Information Management System (UIMS). All rights reserved.\A Support    Privacy Policy";
+  display:block;
   width:100%;
+  max-width:100%;
   margin-top:24px;
-  min-height:60px;
-  padding:16px 22px;
+  padding:18px 22px;
   border-radius:12px;
   background:var(--footer);
   color:#fff;
   font-size:13px;
   font-weight:500;
+  line-height:1.7;
+  white-space:pre-line;
+  overflow-wrap:break-word;
 }
 
 .header{
