@@ -2,16 +2,17 @@ import { useState, useEffect, useRef, Children } from "react";
 import client from "../api/client";
 
 const css = `
-:root{--p:#0b3d91;
---nav: #0b2454;
---bg: #f5f7fb;
+:root{--p:#0f25a2;
+--nav: #fff;
+--bg: #eef8ff;
 --card: #fff;
---text: #172033;
---muted: #6b7280;
---border: #e5e7eb;
+--text: #0f172a;
+--muted: #64748b;
+--border: #e2e8f0;
 --green: #16a34a;
 --red: #dc2626;
 --orange: #d97706;
+--footer: #0f25a2;
 }
 
 .ouk.dark{
@@ -47,9 +48,10 @@ position:fixed;
 inset:0 auto 0 0;
 width:250px;
 background:var(--nav);
-color: #fff;
+color:var(--p);
 padding:20px 14px;
 z-index:10;
+border-right:1px solid var(--border);
 }
 
 .logo{
@@ -57,7 +59,7 @@ display:flex;
 gap:10px;
 align-items:center;
 padding:8px 8px 22px;
-border-bottom:1px solid #ffffff22;
+border-bottom:1px solid var(--border);
 }
 
 .logoicon{
@@ -74,14 +76,15 @@ font-weight:bold;
 .logo h3{
 margin:0;
 font-size:16px;
+color:var(--p);
 }
 
 .logo small {
-color: #b9c8e8;
+color:var(--p);
 }
 
 .mt{
-color: #91a4c9;
+color:var(--p);
 font-size:11px;
 text-transform:uppercase;
 margin:24px 10px 8px;
@@ -92,7 +95,7 @@ display:block;
 width:100%;
 border:0;
 background:transparent;
-color: #dce7fa!important;
+color:var(--p)!important;
 text-align:left;
 text-decoration:none;
 padding:12px;
@@ -101,7 +104,8 @@ margin:3px 0;
 }
 
 .nav:hover,.nav.active{
-background: #ffffff1c;
+background:#eff6ff;
+color:var(--p)!important;
 }
 
 .badge{
@@ -173,7 +177,27 @@ align-items:center;
 }
 
 .content{
-padding:28px;
+padding:28px 28px 86px;
+}
+
+.content::after{
+content:"© 2026 University Information Management System (UIMS). All rights reserved.   Support   Privacy Policy";
+position:fixed;
+left:260px;
+right:10px;
+bottom:10px;
+z-index:6;
+display:flex;
+align-items:center;
+justify-content:space-between;
+min-height:66px;
+padding:20px 24px;
+border-radius:12px;
+background:var(--footer);
+color:#fff;
+font-size:13px;
+font-weight:500;
+box-sizing:border-box;
 }
 
 .header{
@@ -535,7 +559,7 @@ display:none;
 }
 
 @media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}.lower{grid-template-columns:1fr}}
-@media(max-width:800px){.sidebar{transform:translateX(-100%);transition:.2s}.sidebar.open{transform:none}.main{margin-left:0}.menu{display:block;border:0;background:none;font-size:23px}.top{padding:0 14px}.search{width:220px}}
+@media(max-width:800px){.sidebar{transform:translateX(-100%);transition:.2s}.sidebar.open{transform:none}.main{margin-left:0}.menu{display:block;border:0;background:none;font-size:23px}.top{padding:0 14px}.search{width:220px}.content{padding:16px 16px 86px}.content::after{left:16px;right:16px}}
 @media(max-width:600px){.stats{grid-template-columns:1fr}.search{display:none}.header{flex-direction:column;align-items:flex-start;gap:12px}.details{grid-template-columns:1fr}.profile span{display:none}}
 `;
 

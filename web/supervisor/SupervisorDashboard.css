@@ -2,7 +2,7 @@
     --primary-blue: #0f25a2;
     --primary-hover: #0b1c80;
     --accent-blue: #3b82f6;
-    --light-bg: #f8fafc;
+    --light-bg: #eef8ff;
     --card-bg: #ffffff;
     --border-color: #e2e8f0;
     --text-main: #0f172a;
@@ -11,6 +11,7 @@
     --success-bg: #ecfdf5;
     --badge-blue-bg: #dbeafe;
     --badge-blue-text: #0f25a2;
+    --footer-blue: #0f25a2;
 }
 
 * { 
@@ -45,9 +46,9 @@ body {
 
 /* Sidebar Styles */
 .sidebar { 
-    width: 260px; 
-    background-color: var(--primary-blue); 
-    color: #ffffff; 
+    width: 340px;
+    background-color: #ffffff;
+    color: var(--primary-blue);
     display: flex; 
     flex-direction: column; 
     padding: 1.5rem 1rem; 
@@ -60,7 +61,7 @@ body {
     display: flex; 
     align-items: center; 
     gap: 0.75rem; 
-    margin-bottom: 2rem; 
+    margin-bottom: 2.75rem;
     padding: 0 0.25rem; 
 }
 
@@ -87,17 +88,20 @@ body {
 }
 
 .brand-text h1 { 
-    font-size: 1.15rem; 
-    font-weight: 700; 
-    line-height: 1.2; 
-    color: #ffffff !important;
-    white-space: nowrap;
+    display: none;
 }
 
 .brand-text span { 
-    font-size: 0.75rem; 
-    color: rgba(255, 255, 255, 0.8) !important; 
-    white-space: nowrap; /* Keeps 'Supervisor Dashboard' on one single line */
+    display: none;
+}
+
+.brand-text::after {
+    content: "University Internship\AManagement System";
+    white-space: pre-line;
+    color: var(--primary-blue);
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.25;
 }
 
 .sidebar-nav { 
@@ -106,17 +110,17 @@ body {
     gap: 0.35rem; 
 }
 
-.nav-item { 
-    display: flex; 
-    align-items: center; 
+.nav-item {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.75rem; 
-    padding: 0.75rem 1rem; 
-    color: rgba(255, 255, 255, 0.8); 
-    text-decoration: none; 
-    border-radius: 8px; 
-    font-size: 0.9rem; 
-    font-weight: 500; 
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    color: var(--primary-blue);
+    text-decoration: none;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
     background: transparent;
     border: none;
     cursor: pointer;
@@ -126,18 +130,19 @@ body {
 }
 
 .nav-item:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: #ffffff;
+    background: #eff6ff;
+    color: var(--primary-blue);
 }
 
-.nav-item.active { 
-    background: #ffffff; 
+.nav-item.active {
+    background: #eff6ff;
     color: var(--primary-blue); 
     font-weight: 600; 
 }
 
 .badge { 
-    background: rgba(255, 255, 255, 0.2); 
+    background: #dbeafe;
+    color: var(--primary-blue);
     font-size: 0.7rem; 
     padding: 0.15rem 0.5rem; 
     border-radius: 12px; 
@@ -157,7 +162,27 @@ body {
     overflow-y: auto; 
 }
 
+.main-content::after {
+    content: "© 2026 University Information Management System (UIMS). All rights reserved.   Support   Privacy Policy";
+    position: fixed;
+    left: 350px;
+    right: 10px;
+    bottom: 10px;
+    z-index: 100;
+    min-height: 66px;
+    padding: 20px 24px;
+    border-radius: 12px;
+    background: var(--footer-blue);
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 13px;
+    font-weight: 500;
+}
+
 .top-header { 
+    display: none;
     height: 64px; 
     background: var(--card-bg); 
     border-bottom: 1px solid var(--border-color); 
@@ -217,9 +242,9 @@ body {
 }
 
 .content-body { 
-    padding: 2rem; 
+    padding: 0 10px 86px;
     width: 100%; 
-    max-width: 1400px; 
+    max-width: none;
     margin: 0 auto; 
 }
 
@@ -240,7 +265,7 @@ body {
     display: flex; 
     justify-content: space-between; 
     align-items: center; 
-    margin-bottom: 1.5rem; 
+    display: none;
 }
 
 .page-title { 
@@ -289,14 +314,15 @@ body {
 .stats-grid { 
     display: grid; 
     grid-template-columns: repeat(4, 1fr); 
-    gap: 1.25rem; 
+    gap: 14px;
 }
 
 .stat-card { 
     background: var(--card-bg); 
-    border: 1px solid var(--border-color); 
-    border-radius: 8px; 
-    padding: 1.25rem; 
+    border: 0;
+    border-radius: 16px;
+    padding: 20px;
+    height: 118px;
 }
 
 .stat-label { 
@@ -317,8 +343,8 @@ body {
 
 .card-box { 
     background: var(--card-bg); 
-    border: 1px solid var(--border-color); 
-    border-radius: 8px; 
+    border: 0;
+    border-radius: 16px;
     padding: 1.25rem; 
 }
 
@@ -657,4 +683,23 @@ body.dyslexic-font * {
     body * { visibility: hidden; }
     .tab-view, .tab-view * { visibility: visible; }
     .sidebar, .top-header, .action-buttons, .accessibility-widget-wrapper { display: none !important; }
+}
+
+@media (max-width: 800px) {
+    .sidebar {
+        width: 260px;
+    }
+
+    .top-header {
+        display: flex;
+    }
+
+    .main-content::after {
+        left: 16px;
+        right: 16px;
+    }
+
+    .content-body {
+        padding: 16px 16px 86px;
+    }
 }
