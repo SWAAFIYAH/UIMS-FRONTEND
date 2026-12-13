@@ -229,11 +229,13 @@ const css = `
 }
 
 .content::after{
-  content:"© 2026 University Information Management System (UIMS). All rights reserved.\A Support    Privacy Policy";
+  content:"© 2026 University Internship Management System (UIMS). All rights reserved.\A Support    Privacy Policy";
+  position:static;
   display:block;
   width:100%;
   max-width:100%;
-  margin-top:24px;
+  box-sizing:border-box;
+  margin:24px 0 0;
   padding:18px 22px;
   border-radius:12px;
   background:var(--footer);
@@ -242,7 +244,7 @@ const css = `
   font-weight:500;
   line-height:1.7;
   white-space:pre-line;
-  overflow-wrap:break-word;
+
 }
 
 .header{
