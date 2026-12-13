@@ -7,6 +7,9 @@ import SubmitLogbookForm from "./pages/submitLogbookForm";
 import SubmitPlacementForm from "./pages/submitPlacementForm";
 import VerifyEmail from "./pages/verifyEmail";
 import { Routes, Route } from 'react-router-dom';
+import OukDashboard from "./coordinator/dashboard";
+import { AssignedStudentsDashboard } from "./coordinator/supervisor-dash";
+
 
 function App() {
   return (
@@ -25,6 +28,13 @@ function App() {
       {/* Dashboard and other pages */}
       <Route path="/student-dashboard" element={<StudentDashboard />} />
       <Route path="/submit-placement" element={<SubmitPlacementForm />} />
+      <Route path="/coordinator-dashboard" element={<OukDashboard />} />
+      <Route path="/coordinator-placements" element={<OukDashboard initialPage="placements" />} />
+      <Route path="/coordinator-logbooks" element={<OukDashboard initialPage="logbooks" />} />
+      <Route path="/supervisor-dashboard" element={<AssignedStudentsDashboard />} />
+      <Route path="/coordinator-grades" element={<OukDashboard initialPage="grades" />} />
+      <Route path="/coordinator-reports" element={<OukDashboard initialPage="reports" />} />
+      <Route path="/admin-dashboard" element={<OukDashboard initialPage="reports" />} />
 
       {/*logbook pages*/}
       <Route path="/submit-logbook" element={<SubmitLogbookForm/>}/>
