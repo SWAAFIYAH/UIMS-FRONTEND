@@ -223,9 +223,9 @@ const css = `
 .content{
   background:var(--card);
   border:1px solid var(--border);
-  border-radius:20px;
-  padding:24px;
-  box-shadow:0 10px 30px rgba(15,37,162,.06);
+  border-radius:18px;
+  padding:18px 20px;
+  box-shadow:0 16px 36px -8px rgba(37, 99, 235, 0.22), 0 6px 16px -4px rgba(37, 99, 235, 0.12);
 }
 
 .content::after{
