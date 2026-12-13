@@ -4,8 +4,9 @@ import { toast } from "react-toastify";
 import "./studentDashboard.css";
 import logo from "../assets/logo.png";
 import SubmitPlacementForm from "./submitPlacementForm";
-import SubmitLogbookForm from "./submitLogbookForm";
+import SubmitLogbookForm from "./SubmitLogbookForm";
 import client from "../api/client";
+import EvaluationsPage from "./evaluationsPage";
 
 const asList = (data, resource) => {
     if (Array.isArray(data)) return data;

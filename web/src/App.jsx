@@ -1,4 +1,5 @@
 import AcceptInvite from "./pages/acceptInvite";
+import EvaluationsPage from "./pages/evaluationsPage";
 import Login from "./pages/login";
 import Signup from "./pages/signup";
 import StudentDashboard from "./pages/studentDashboard";
@@ -35,8 +36,9 @@ function App() {
       <Route path="/coordinator-reports" element={<OukDashboard initialPage="reports" />} />
       <Route path="/admin-dashboard" element={<OukDashboard initialPage="reports" />} />
 
-      {/* Logbook pages */}
-      <Route path="/submit-logbook" element={<SubmitLogbookForm />} />
+      {/*logbook pages*/}
+      <Route path="/submit-logbook" element={<SubmitLogbookForm/>}/>
+      <Route path="/evaluations" element={<EvaluationsPage/>}/>
     </Routes>
   );
 }
