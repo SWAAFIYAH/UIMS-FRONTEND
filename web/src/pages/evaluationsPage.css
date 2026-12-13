@@ -1,0 +1,141 @@
+/* Center the evaluation card inside the dashboard content area */
+.evaluations-page-wrapper {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    padding: 12px 0;
+}
+
+.evaluations-card {
+    width: 100%;
+    max-width: 780px;
+    margin: 0 auto;
+    background-color: #ffffff;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+    border: 1px solid #eef2f7;
+}
+
+.evaluations-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.evaluations-header h3 {
+    margin: 0;
+    color: #1e3a8a;
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+.evaluations-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+/* Center the Final Grade / summary boxes inside the card */
+.evaluations-summary-row {
+    display: flex;
+    justify-content: center;
+    align-items: stretch;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin: 20px auto;
+}
+
+.evaluations-summary-row .stat-box {
+    min-width: 220px;
+    max-width: 320px;
+    flex: 1 1 220px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Breakdown rows & remarks */
+.evaluations-breakdown-card {
+    margin-top: 16px;
+    margin-bottom: 16px;
+}
+
+.evaluations-breakdown-title {
+    margin: 0 0 12px 0;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.evaluations-criterion-desc {
+    flex: 2;
+    margin: 0 15px;
+    color: #4b5563;
+}
+
+.evaluations-remarks-box {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background-color: #f8f9fc;
+    border: 1px solid #e5e7eb;
+}
+
+.evaluations-remarks-text {
+    margin-top: 6px;
+    margin-bottom: 0;
+    color: #374151;
+    white-space: pre-line;
+    line-height: 1.5;
+}
+
+/* Loading, empty, and error states */
+.evaluations-status-msg {
+    color: #666666;
+    padding: 16px 0;
+    font-size: 0.95rem;
+    text-align: center;
+}
+
+.evaluations-error-box {
+    padding: 16px 0;
+    text-align: center;
+}
+
+.evaluations-error-text {
+    color: #c62828;
+    margin-bottom: 12px;
+    font-weight: 500;
+}
+
+.evaluations-empty-box {
+    padding: 16px 0;
+    text-align: center;
+}
+
+.evaluations-empty-title {
+    margin-bottom: 6px;
+    color: #1f2937;
+}
+
+.evaluations-empty-text {
+    color: #777777;
+    font-size: 0.95rem;
+}
+
+@media (max-width: 600px) {
+    .evaluations-card {
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    .evaluations-summary-row .stat-box {
+        min-width: 100%;
+    }
+}

@@ -7,6 +7,7 @@ import logo from '../assets/logo.png';
 import SubmitPlacementForm from "./submitPlacementForm";
 import SubmitLogbookForm from "./SubmitLogbookForm";
 import client from "../api/client";
+import EvaluationsPage from "./evaluationsPage";
 
 export default function StudentDashboard() {
     const [activeTab, setActiveTab] = useState("Dashboard");
@@ -277,6 +278,9 @@ export default function StudentDashboard() {
                                 )}
                             </div>
                         </div>
+                    ) : activeTab === "Evaluations" ? (
+                        /* EVALUATIONS TAB VIEW */
+                        <EvaluationsPage onBack={() => setActiveTab("Dashboard")} />
                     ) : (
                         /* DASHBOARD TAB VIEWS */
                         <>
@@ -385,42 +389,40 @@ export default function StudentDashboard() {
                     )}
 
                     {/* FEEDBACK DETAILS MODAL */}
-                    {/* FEEDBACK DETAILS MODAL */}
-{/* FEEDBACK DETAILS MODAL */}
-{selectedLogbook && (
-    <div className="modal-overlay" onClick={() => setSelectedLogbook(null)}>
-        <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header-row">
-                <h3 className="modal-title">Week {selectedLogbook.week_number} Details & Feedback</h3>
-                <span className={`log-status ${selectedLogbook.status?.toLowerCase()}`}>{selectedLogbook.status || "Pending"}</span>
-            </div>
-            
-            <p className="modal-section-label"><strong>Your Submission:</strong></p>
-            <div className="modal-submission-box">
-                {selectedLogbook.content}
-            </div>
+                    {selectedLogbook && (
+                        <div className="modal-overlay" onClick={() => setSelectedLogbook(null)}>
+                            <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+                                <div className="modal-header-row">
+                                    <h3 className="modal-title">Week {selectedLogbook.week_number} Details & Feedback</h3>
+                                    <span className={`log-status ${selectedLogbook.status?.toLowerCase()}`}>{selectedLogbook.status || "Pending"}</span>
+                                </div>
+                                
+                                <p className="modal-section-label"><strong>Your Submission:</strong></p>
+                                <div className="modal-submission-box">
+                                    {selectedLogbook.content}
+                                </div>
 
-            <p className="modal-section-label"><strong>Supervisor Feedback:</strong></p>
-            <div className="modal-feedback-box">
-                {typeof selectedLogbook.feedback === 'object' && selectedLogbook.feedback !== null ? (
-                    <div>
-                        <p className="modal-feedback-comment"><strong>Comment:</strong> {selectedLogbook.feedback.comment}</p>
-                        <p className="modal-feedback-supervisor"><strong>Supervisor:</strong> {selectedLogbook.feedback.supervisor}</p>
-                    </div>
-                ) : (
-                    selectedLogbook.feedback || selectedLogbook.supervisor_feedback || "No feedback has been provided by your supervisor for this entry yet."
-                )}
-            </div>
+                                <p className="modal-section-label"><strong>Supervisor Feedback:</strong></p>
+                                <div className="modal-feedback-box">
+                                    {typeof selectedLogbook.feedback === 'object' && selectedLogbook.feedback !== null ? (
+                                        <div>
+                                            <p className="modal-feedback-comment"><strong>Comment:</strong> {selectedLogbook.feedback.comment}</p>
+                                            <p className="modal-feedback-supervisor"><strong>Supervisor:</strong> {selectedLogbook.feedback.supervisor}</p>
+                                        </div>
+                                    ) : (
+                                        selectedLogbook.feedback || selectedLogbook.supervisor_feedback || "No feedback has been provided by your supervisor for this entry yet."
+                                    )}
+                                </div>
 
-            <button 
-                className="modal-close-btn"
-                onClick={() => setSelectedLogbook(null)}
-            >
-                Close
-            </button>
-        </div>
-    </div>
-)}
+                                <button 
+                                    className="modal-close-btn"
+                                    onClick={() => setSelectedLogbook(null)}
+                                >
+                                    Close
+                                </button>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Footer */}
                     <footer className="dashboard-page-footer">

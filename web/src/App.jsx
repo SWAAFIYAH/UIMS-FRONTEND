@@ -1,4 +1,5 @@
 import AcceptInvite from "./pages/acceptInvite";
+import EvaluationsPage from "./pages/evaluationsPage";
 import Login from "./pages/login";
 import Signup from "./pages/signup";
 import StudentDashboard from "./pages/studentDashboard";
@@ -27,6 +28,7 @@ function App() {
 
       {/*logbook pages*/}
       <Route path="/submit-logbook" element={<SubmitLogbookForm/>}/>
+      <Route path="/evaluations" element={<EvaluationsPage/>}/>
     </Routes>
   );
 }
