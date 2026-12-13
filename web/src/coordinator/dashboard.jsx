@@ -2,16 +2,17 @@ import { useState, useEffect, useRef, Children, Fragment } from "react";
 import client from "../api/client";
 
 const css = `
-:root{--p:#0b3d91;
---nav: #0b2454;
---bg: #f5f7fb;
+:root{--p:#0f25a2;
+--nav: #fbfdff;
+--bg: #eef8ff;
 --card: #fff;
---text: #172033;
---muted: #6b7280;
---border: #e5e7eb;
+--text: #0f172a;
+--muted: #64748b;
+--border: #e2e8f0;
 --green: #16a34a;
 --red: #dc2626;
 --orange: #d97706;
+--footer: #0f25a2;
 }
 
 .ouk.dark{
@@ -45,11 +46,12 @@ cursor:pointer;
 .sidebar{
 position:fixed;
 inset:0 auto 0 0;
-width:250px;
+width:340px;
 background:var(--nav);
-color: #fff;
+color:var(--text);
 padding:20px 14px;
 z-index:10;
+border-right:1px solid var(--border);
 }
 
 .logo{
@@ -57,7 +59,7 @@ display:flex;
 gap:10px;
 align-items:center;
 padding:8px 8px 22px;
-border-bottom:1px solid #ffffff22;
+border-bottom:1px solid var(--border);
 }
 
 .logoicon{
@@ -74,14 +76,15 @@ font-weight:bold;
 .logo h3{
 margin:0;
 font-size:16px;
+color:var(--text);
 }
 
 .logo small {
-color: #b9c8e8;
+color:var(--muted);
 }
 
 .mt{
-color: #91a4c9;
+color:var(--muted);
 font-size:11px;
 text-transform:uppercase;
 margin:24px 10px 8px;
@@ -92,7 +95,7 @@ display:block;
 width:100%;
 border:0;
 background:transparent;
-color: #dce7fa!important;
+color:var(--muted)!important;
 text-align:left;
 text-decoration:none;
 padding:12px;
@@ -101,7 +104,8 @@ margin:3px 0;
 }
 
 .nav:hover,.nav.active{
-background: #ffffff1c;
+background:#eff6ff;
+color:var(--p)!important;
 }
 
 .badge{
@@ -112,9 +116,10 @@ border-radius:20px;
 font-size:11px;
 }
 
-.main{margin-left:250px}
+.main{margin-left:340px}
 
 .top{
+display:none;
 height:70px;
 background:var(--card);
 border-bottom:1px solid var(--border);
@@ -128,7 +133,7 @@ z-index:5;
 }
 
 .search{
-background:var(--bg);
+background:#f8fbff;
 border:1px solid var(--border);
 padding:10px 13px;
 border-radius:9px;
@@ -173,7 +178,28 @@ align-items:center;
 }
 
 .content{
-padding:28px;
+padding:0 10px 86px;
+}
+
+.content::after{
+content:"© 2026 University Information Management System (UIMS). All rights reserved.   Support   Privacy Policy";
+position:fixed;
+left:350px;
+right:10px;
+bottom:10px;
+z-index:6;
+display:flex;
+align-items:center;
+justify-content:space-between;
+width:auto;
+min-height:66px;
+padding:20px 24px;
+border-radius:12px;
+background:var(--footer);
+color:#fff;
+font-size:13px;
+font-weight:500;
+box-sizing:border-box;
 }
 
 .header{
@@ -181,6 +207,10 @@ display:flex;
 justify-content:space-between;
 align-items:center;
 margin-bottom:22px;
+}
+
+.ouk .content > section > .header{
+display:none;
 }
 
 .ouk .header h1{
@@ -221,23 +251,25 @@ background:var(--red);
 .stats{
 display:grid;
 grid-template-columns:repeat(4,1fr);
-gap:17px;
-margin-bottom:22px;
+gap:14px;
+margin-bottom:34px;
 }
 
 .stat,.card{
 background:var(--card);
 border:1px solid var(--border);
 border-radius:13px;
-box-shadow:0 7px 22px #0f172a0b'
+box-shadow:0 10px 30px rgba(37,99,235,.10);
 }
 
 .stat{
-padding:18px;
+padding:20px;
 display:flex;
 justify-content:space-between;
 align-items:center;
 gap:12px;
+height:118px;
+box-sizing:border-box;
 }
 
 .stat span{
@@ -248,7 +280,7 @@ font-size:13px;
 .stat h2{
 margin:6px 0;
 color:var(--text);
-font-size:32px;
+font-size:24px;
 font-weight:700;
 line-height:1.2;
 }
@@ -257,14 +289,17 @@ line-height:1.2;
 width:48px;
 height:48px;
 border-radius:11px;
-background: #fff4df;
-color:var(--orange);
+background:#e8f1ff;
+color:var(--p);
 display:grid;
 place-items:center;
 }
 
 .card{
-margin-bottom:22px;
+margin-bottom:34px;
+border:0;
+box-shadow:none;
+border-radius:16px;
 }
 
 .cardhead{
@@ -611,7 +646,7 @@ display:none;
 
 @media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}.lower{grid-template-columns:1fr}}
 @media(max-width:900px){.settings-grid{grid-template-columns:1fr}}
-@media(max-width:800px){.sidebar{transform:translateX(-100%);transition:.2s}.sidebar.open{transform:none}.main{margin-left:0}.menu{display:block;border:0;background:none;font-size:23px}.top{padding:0 14px}.search{width:220px}}
+@media(max-width:800px){.sidebar{transform:translateX(-100%);transition:.2s}.sidebar.open{transform:none}.main{margin-left:0}.menu{display:block;border:0;background:none;font-size:23px}.top{display:flex;padding:0 14px}.search{width:220px}.content{padding:16px 16px 86px}.content::after{left:16px;right:16px}}
 @media(max-width:600px){.stats{grid-template-columns:1fr}.search{display:none}.header{flex-direction:column;align-items:flex-start;gap:12px}.details{grid-template-columns:1fr}.profile span{display:none}}
 `;
 
