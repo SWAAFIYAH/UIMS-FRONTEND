@@ -2,6 +2,28 @@ import { useState, useEffect, useCallback } from "react";
 import client from "../api/client";
 import "./evaluationsPage.css";
 
+function toPrimitiveText(val, fallback = "") {
+    if (val === null || val === undefined || val === "") return fallback;
+    if (typeof val === "string" || typeof val === "number") return String(val);
+    if (typeof val === "object") {
+        const candidate =
+            val.letter_grade ??
+            val.grade ??
+            val.final_score ??
+            val.supervisor_score ??
+            val.company_score ??
+            val.total_score ??
+            val.score ??
+            val.value ??
+            val.label ??
+            "";
+        if (typeof candidate === "string" || typeof candidate === "number") {
+            return String(candidate);
+        }
+    }
+    return fallback;
+}
+
 function extractGradeRecord(data) {
     if (!data) return null;
 
@@ -67,53 +89,62 @@ export default function EvaluationsPage({ onBack }) {
         record?.overall_grade ??
         null;
 
-    const finalGrade =
-        rawFinalGrade !== null && rawFinalGrade !== ""
-            ? rawFinalGrade
-            : "Pending";
+    const finalGrade = toPrimitiveText(rawFinalGrade, "Pending") || "Pending";
 
-    const totalScore =
+    const totalScore = toPrimitiveText(
         record?.final_score ??
-        breakdownObj?.final_score ??
-        record?.total_score ??
-        record?.score ??
-        record?.percentage ??
-        null;
+            breakdownObj?.final_score ??
+            record?.total_score ??
+            record?.score ??
+            record?.percentage ??
+            null,
+        ""
+    );
 
-    const companyScore =
+    const companyScore = toPrimitiveText(
         record?.company_score ??
-        record?.company_evaluation?.total_score ??
-        breakdownObj?.company_score ??
-        null;
+            record?.company_evaluation?.total_score ??
+            breakdownObj?.company_score ??
+            null,
+        ""
+    );
 
-    const supervisorScore =
+    const supervisorScore = toPrimitiveText(
         record?.supervisor_score ??
-        record?.supervisor_evaluation?.total_score ??
-        breakdownObj?.supervisor_score ??
-        null;
+            record?.supervisor_evaluation?.total_score ??
+            breakdownObj?.supervisor_score ??
+            null,
+        ""
+    );
 
-    const weighting = breakdownObj?.weighting ?? record?.weighting ?? "";
+    const weighting = toPrimitiveText(
+        breakdownObj?.weighting ?? record?.weighting ?? "",
+        ""
+    );
 
     const remarksParts = [
         record?.coordinator_remarks
-            ? `Coordinator: ${record.coordinator_remarks}`
+            ? `Coordinator: ${toPrimitiveText(record.coordinator_remarks)}`
             : "",
         record?.company_evaluation?.remarks
-            ? `Company: ${record.company_evaluation.remarks}`
+            ? `Company: ${toPrimitiveText(record.company_evaluation.remarks)}`
             : "",
         record?.supervisor_evaluation?.remarks
-            ? `Supervisor: ${record.supervisor_evaluation.remarks}`
+            ? `Supervisor: ${toPrimitiveText(record.supervisor_evaluation.remarks)}`
             : "",
     ].filter(Boolean);
 
     const remarks =
         remarksParts.length > 0
             ? remarksParts.join(" | ")
-            : record?.remarks ??
-              record?.comments ??
-              record?.feedback ??
-              record?.supervisor_comments ??
-              "";
+            : toPrimitiveText(
+                  record?.remarks ??
+                      record?.comments ??
+                      record?.feedback ??
+                      record?.supervisor_comments ??
+                      "",
+                  ""
+              );
 
     const rawCriteria = Array.isArray(record?.criteria)
         ? record.criteria
@@ -137,21 +168,21 @@ export default function EvaluationsPage({ onBack }) {
     );
 
     const scoreComponents = [];
-    if (companyScore !== null && companyScore !== undefined) {
+    if (companyScore !== "") {
         scoreComponents.push({
             label: "Company Evaluation",
             value: companyScore,
             note:
-                record?.company_evaluation?.remarks ||
+                toPrimitiveText(record?.company_evaluation?.remarks) ||
                 (weighting ? `Part of ${weighting}` : ""),
         });
     }
-    if (supervisorScore !== null && supervisorScore !== undefined) {
+    if (supervisorScore !== "") {
         scoreComponents.push({
             label: "Supervisor Evaluation",
             value: supervisorScore,
             note:
-                record?.supervisor_evaluation?.remarks ||
+                toPrimitiveText(record?.supervisor_evaluation?.remarks) ||
                 (weighting ? `Part of ${weighting}` : ""),
         });
     }
@@ -221,19 +252,19 @@ export default function EvaluationsPage({ onBack }) {
                                 <span className="stat-label">Final Grade</span>
                                 <span className="stat-value">{finalGrade}</span>
                             </div>
-                            {totalScore !== null && totalScore !== undefined && (
+                            {totalScore !== "" && (
                                 <div className="stat-box">
                                     <span className="stat-label">Total Score</span>
                                     <span className="stat-value">{totalScore}</span>
                                 </div>
                             )}
-                            {companyScore !== null && companyScore !== undefined && (
+                            {companyScore !== "" && (
                                 <div className="stat-box">
                                     <span className="stat-label">Company Score</span>
                                     <span className="stat-value">{companyScore}</span>
                                 </div>
                             )}
-                            {supervisorScore !== null && supervisorScore !== undefined && (
+                            {supervisorScore !== "" && (
                                 <div className="stat-box">
                                     <span className="stat-label">Supervisor Score</span>
                                     <span className="stat-value">{supervisorScore}</span>
@@ -291,22 +322,28 @@ export default function EvaluationsPage({ onBack }) {
                                             }}
                                         >
                                             <span className="log-date">
-                                                {item.criterion ??
-                                                    item.title ??
-                                                    item.name ??
-                                                    `Criterion ${idx + 1}`}
+                                                {toPrimitiveText(
+                                                    item.criterion ??
+                                                        item.title ??
+                                                        item.name,
+                                                    `Criterion ${idx + 1}`
+                                                )}
                                             </span>
                                             <span className="log-desc evaluations-criterion-desc">
-                                                {item.comment ??
-                                                    item.remarks ??
-                                                    item.notes ??
-                                                    ""}
+                                                {toPrimitiveText(
+                                                    item.comment ??
+                                                        item.remarks ??
+                                                        item.notes ??
+                                                        ""
+                                                )}
                                             </span>
                                             <span className="log-status reviewed">
-                                                {item.score ??
-                                                    item.marks ??
-                                                    item.grade ??
-                                                    ""}
+                                                {toPrimitiveText(
+                                                    item.score ??
+                                                        item.marks ??
+                                                        item.grade ??
+                                                        ""
+                                                )}
                                             </span>
                                         </div>
                                     ))}
