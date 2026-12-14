@@ -6,6 +6,7 @@ import StudentDashboard from "./pages/studentDashboard";
 import SubmitLogbookForm from "./pages/submitLogbookForm";
 import SubmitPlacementForm from "./pages/submitPlacementForm";
 import VerifyEmail from "./pages/verifyEmail";
+import SupervisorDashboard from "../supervisor/SupervisorDashboard"; // Added supervisor import
 import { Routes, Route } from 'react-router-dom';
 import OukDashboard from "./coordinator/dashboard";
 import { AssignedStudentsDashboard } from "./coordinator/supervisor-dash";
@@ -18,8 +19,8 @@ function App() {
       <Route path="/" element={<Login />} />
       <Route path="/login" element={<Login />} />
 
-      {/*signup page*/}
-      <Route path="/signup" element={<Signup/>}/>
+      {/* signup page */}
+      <Route path="/signup" element={<Signup />} />
 
       {/* The email verification page */}
       <Route path="/verify-email" element={<VerifyEmail />} />
@@ -36,6 +37,8 @@ function App() {
       <Route path="/coordinator-reports" element={<OukDashboard initialPage="reports" />} />
       <Route path="/admin-dashboard" element={<OukDashboard initialPage="reports" />} />
 
+      {/* Logbook pages */}
+      <Route path="/supervisor" element={<SupervisorDashboard />} />
       {/*logbook pages*/}
       <Route path="/submit-logbook" element={<SubmitLogbookForm/>}/>
       <Route path="/evaluations" element={<EvaluationsPage/>}/>

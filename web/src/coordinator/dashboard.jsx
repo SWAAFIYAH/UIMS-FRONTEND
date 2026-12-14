@@ -759,6 +759,12 @@ const getResults = (data, resource) => {
   if (Array.isArray(data?.results)) return data.results;
   throw new Error(`Unexpected ${resource} response: expected a results array.`);
 };
+const getEvaluationResults = (data, resource) => {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.results)) return data.results;
+  if (data && typeof data === "object" && !Array.isArray(data)) return [data];
+  throw new Error(`Unexpected ${resource} response: expected an evaluation object or array.`);
+};
 const mapPlacement = (placement) => ({
   id: placement.id,
   studentId: placement.student_id,
@@ -1162,6 +1168,10 @@ export default function OukDashboard({
   const [grades, setGrades] = useState(initialGrades);
   const [logs, setLogs] = useState(initialLogbooks);
   const [evals, setEvals] = useState(initialEvaluations);
+  const [selectedLogbook, setSelectedLogbook] = useState(null);
+  const [logbookDetails, setLogbookDetails] = useState(null);
+  const [logbookDetailsError, setLogbookDetailsError] = useState("");
+  const [loadingLogbookDetails, setLoadingLogbookDetails] = useState(false);
   const timer = useRef();
   const sessionExpiredRef = useRef(false);
   const evaluationDetailRequestRef = useRef(0);
@@ -1229,10 +1239,16 @@ export default function OukDashboard({
       return sessionExpiredRef.current || controller.signal.aborted;
     };
 
-    const loadResource = async (key, endpoint, update, map = (value) => value) => {
+    const loadResource = async (
+      key,
+      endpoint,
+      update,
+      map = (value) => value,
+      parseResults = getResults,
+    ) => {
       try {
         const { data } = await client.get(endpoint, requestConfig);
-        const results = getResults(data, key);
+        const results = parseResults(data, key);
         if (!cancelled) {
           update(results.map(map));
           setApiErrors((errors) => ({ ...errors, [key]: "" }));
@@ -1472,6 +1488,29 @@ export default function OukDashboard({
     toast("Settings restored to defaults.");
   };
   const match = (...vals) => vals.filter((v) => v != null).join(" ").toLowerCase().includes(query.toLowerCase());
+  const openLogbook = async (entry) => {
+    setSelectedLogbook(entry);
+    setLogbookDetails(null);
+    setLogbookDetailsError("");
+    setModal("logbook");
+
+    const entryId = Number(entry.id);
+    if (!Number.isInteger(entryId) || entryId <= 0) {
+      setLogbookDetailsError("The logbook summary does not include an entry ID, so its content cannot be opened.");
+      return;
+    }
+
+    setLoadingLogbookDetails(true);
+    try {
+      const { data } = await client.get(`/logbooks/${entryId}/`);
+      setLogbookDetails(data);
+    } catch (error) {
+      console.error("Could not load logbook entry:", error);
+      setLogbookDetailsError(getApiErrorMessage(error, "load the logbook"));
+    } finally {
+      setLoadingLogbookDetails(false);
+    }
+  };
 
   const pendingList = placements.filter((x) => x.status === "pending");
   const stats = {
@@ -1846,11 +1885,16 @@ export default function OukDashboard({
             <section>
               <div className="header"><div><h1>Logbook Oversight</h1><div className="muted">Monitor student logbook compliance.</div></div>              </div>
               <div className="card">
-                <Table heads={["Student", "Week", "Submitted", "Supervisor", "Status"]}>
+                <Table heads={["Student", "Week", "Submitted", "Supervisor", "Status", "Action"]}>
                   {logs.filter((x) => match(x.student, x.week, x.supervisor, x.status)).map((x) => (
                     <tr key={x.id}>
                       <td>{x.student}</td><td>{x.week}</td><td>{x.submitted || "—"}</td><td>{x.supervisor || "—"}</td>
                       <td><Status cls={logClass(x.status)}>{x.status}</Status></td>
+                      <td>
+                        {Number.isInteger(Number(x.id)) && Number(x.id) > 0
+                          ? <button className="action" type="button" onClick={() => openLogbook(x)}>View</button>
+                          : <span className="muted">Unavailable</span>}
+                      </td>
                     </tr>
                   ))}
                 </Table>
@@ -1919,7 +1963,7 @@ export default function OukDashboard({
                           {g.finalised_at
                             ? <span className="muted">Finalised</span>
                             : <button className="action" type="button" disabled={!canFinalise} onClick={() => finaliseGrade(g)}>
-                                {canFinalise ? "Finalise" : "Placement unavailable"}
+                                {canFinalise ? "Finalise" : hasBothScores ? "Placement unavailable" : "Waiting for both scores"}
                               </button>}
                         </td>
                       </tr>

@@ -1,17 +1,38 @@
 import { useState, useEffect, useRef, Children } from "react";
 import client from "../api/client";
 
+const COMPANY_CRITERIA = [
+  { field: "punctuality", label: "Punctuality" },
+  { field: "communication", label: "Communication" },
+  { field: "technical_skills", label: "Technical Skills" },
+  { field: "teamwork", label: "Teamwork" },
+  { field: "initiative", label: "Initiative" },
+  { field: "overall_performance", label: "Overall Performance" },
+];
+
+const createCompanyEvaluationForm = () => ({
+  punctuality: "",
+  communication: "",
+  technical_skills: "",
+  teamwork: "",
+  initiative: "",
+  overall_performance: "",
+  remarks: "",
+});
+
 const css = `
 .sd {
-  --p: #0b3d91;
-  --bg: #f5f7fb;
+  --p: #0f25a2;
+  --nav: #fbfdff;
+  --bg: #eef8ff;
   --card: #fff;
-  --text: #172033;
-  --muted: #6b7280;
-  --border: #e5e7eb;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
   --green: #16a34a;
   --red: #dc2626;
   --orange: #d97706;
+  --footer: #0f25a2;
 }
 
 .sd.dark {
@@ -45,48 +66,89 @@ const css = `
 }
 
 .sd .top {
-  height: 70px;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 340px;
+  height: 100vh;
+  background: var(--nav);
+  border-right: 1px solid var(--border);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 28px;
-  position: sticky;
-  top: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 32px 20px;
   z-index: 5;
+  box-sizing: border-box;
 }
 
 .sd .brand {
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 10px;
-  align-items: center;
+  width: 100%;
+  margin-bottom: 44px;
+  order: 0;
 }
 
 .sd .logoicon {
-  width: 42px;
-  height: 42px;
-  background: var(--p);
-  color: #fff;
-  border-radius: 10px;
+  width: 64px;
+  height: 64px;
+  background: transparent;
+  color: var(--p);
+  border-radius: 0;
   display: grid;
   place-items: center;
   font-weight: bold;
+  font-size: 0;
+}
+
+.sd .logoicon::before {
+  content: "UIMS";
+  font-size: 24px;
 }
 
 .sd .brand h3 {
-  margin: 0;
-  font-size: 16px;
+  display: none;
+}
+
+.sd .brand::after {
+  content: "University Internship\\AManagement System";
+  white-space: pre-line;
+  color: var(--p);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.sd .top::before {
+  content: "Dashboard";
+  display: block;
+  order: 1;
+  width: 100%;
+  padding: 12px 14px;
+  margin-bottom: 22px;
+  border-radius: 10px;
+  background: #eff6ff;
+  color: var(--p);
+  font-size: 15px;
+  font-weight: 500;
+  box-sizing: border-box;
+}
+
+.sd .top::after {
+  content: "Placement\\ALogbook\\AEvaluations\\AProfile\\ALogout";
+  display: block;
+  order: 2;
+  white-space: pre-line;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 64px;
 }
 
 .sd .search {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  padding: 10px 13px;
-  border-radius: 9px;
-  width: 320px;
-  max-width: 100%;
+  display: none;
 }
 
 .sd .search input {
@@ -97,9 +159,7 @@ const css = `
 }
 
 .sd .actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  display: none;
 }
 
 .sd .icon {
@@ -121,13 +181,33 @@ const css = `
 }
 
 .sd .content {
-  padding: 28px;
-  max-width: 1280px;
-  margin: 0 auto;
+  padding: 0 10px 86px;
+  max-width: none;
+  margin-left: 340px;
+}
+
+.sd .content::after {
+  content: "© 2026 University Information Management System (UIMS). All rights reserved.   Support   Privacy Policy";
+  position: fixed;
+  left: 350px;
+  right: 10px;
+  bottom: 10px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 66px;
+  padding: 20px 24px;
+  border-radius: 12px;
+  background: var(--footer);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 500;
+  box-sizing: border-box;
 }
 
 .sd .header {
-  display: flex;
+  display: none;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
@@ -167,22 +247,24 @@ const css = `
 .sd .stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 17px;
-  margin-bottom: 22px;
+  gap: 14px;
+  margin-bottom: 34px;
 }
 
 .sd .stat,
 .sd .card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 13px;
-  box-shadow: 0 7px 22px #0f172a0b;
+  border-radius: 16px;
+  box-shadow: none;
 }
 
 .sd .stat {
-  padding: 18px;
+  padding: 20px;
   display: flex;
   justify-content: space-between;
+  height: 118px;
+  box-sizing: border-box;
 }
 
 .sd .stat span {
@@ -192,21 +274,22 @@ const css = `
 
 .sd .stat h2 {
   margin: 6px 0;
-  font-size: 28px;
+  font-size: 24px;
 }
 
 .sd .staticon {
   width: 48px;
   height: 48px;
   border-radius: 11px;
-  background: #fff4df;
-  color: var(--orange);
+  background: #e8f1ff;
+  color: var(--p);
   display: grid;
   place-items: center;
 }
 
 .sd .card {
-  margin-bottom: 22px;
+  margin-bottom: 34px;
+  border: 0;
 }
 
 .sd .tablewrap {
@@ -384,6 +467,66 @@ const css = `
 @media(max-width:800px) {
   .sd .stats {
     grid-template-columns: 1fr;
+  }
+
+  .sd .top {
+    position: sticky;
+    inset: auto;
+    width: auto;
+    height: 70px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    background: var(--card);
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .sd .top::before,
+  .sd .top::after,
+  .sd .brand::after {
+    display: none;
+  }
+
+  .sd .brand {
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    margin: 0;
+  }
+
+  .sd .logoicon {
+    width: 42px;
+    height: 42px;
+    background: var(--p);
+    color: #fff;
+    border-radius: 10px;
+    font-size: 0;
+  }
+
+  .sd .logoicon::before {
+    content: "OUK";
+    font-size: 14px;
+  }
+
+  .sd .brand h3 {
+    display: block;
+  }
+
+  .sd .search,
+  .sd .actions {
+    display: flex;
+  }
+
+  .sd .content {
+    margin-left: 0;
+    padding: 16px 16px 86px;
+  }
+
+  .sd .content::after {
+    left: 16px;
+    right: 16px;
   }
 }
 
@@ -658,7 +801,7 @@ export function AssignedStudentsDashboard() {
   const [error, setError] = useState("");
   const [evaluationError, setEvaluationError] = useState("");
   const [evaluationModal, setEvaluationModal] = useState(null);
-  const [evaluationForm, setEvaluationForm] = useState({ company_score: "", remarks: "" });
+  const [evaluationForm, setEvaluationForm] = useState(createCompanyEvaluationForm);
   const [savingEvaluation, setSavingEvaluation] = useState(false);
   const [supervisorEvaluationModal, setSupervisorEvaluationModal] = useState(null);
   const [supervisorEvaluationForm, setSupervisorEvaluationForm] = useState({ supervisor_score: "", remarks: "" });
@@ -686,7 +829,7 @@ export function AssignedStudentsDashboard() {
       setRefreshing(true);
 
       try {
-        const [studentsResult, evaluationsResult, supervisorEvaluationsResult] = await Promise.allSettled([
+        const [studentsResponse, evaluationsResponse] = await Promise.all([
           client.get("/logbooks/students/", {
             signal: controller.signal,
             timeout: 30000,
@@ -700,38 +843,18 @@ export function AssignedStudentsDashboard() {
             timeout: 30000,
           }),
         ]);
-        if (studentsResult.status !== "fulfilled") {
-          throw studentsResult.reason;
-        }
-        const results = Array.isArray(studentsResult.value.data)
-          ? studentsResult.value.data
-          : studentsResult.value.data?.results;
+        const results = Array.isArray(studentsResponse.data)
+          ? studentsResponse.data
+          : studentsResponse.data?.results;
         if (!Array.isArray(results)) {
           throw new Error("Unexpected assigned-students response: expected a results array.");
         }
-        let submittedCompanyEvaluations = [];
-        let companyEvaluationLoadError = "";
-        if (evaluationsResult.status === "fulfilled") {
-          try {
-            submittedCompanyEvaluations = getEvaluationResults(evaluationsResult.value.data);
-          } catch (evaluationError) {
-            companyEvaluationLoadError = evaluationRequestError(evaluationError, "Load company evaluations");
-          }
-        } else {
-          companyEvaluationLoadError = evaluationRequestError(evaluationsResult.reason, "Load company evaluations");
+        const evaluations = Array.isArray(evaluationsResponse.data)
+          ? evaluationsResponse.data
+          : evaluationsResponse.data?.results;
+        if (!Array.isArray(evaluations)) {
+          throw new Error("Unexpected company-evaluations response: expected a results array.");
         }
-        let submittedSupervisorEvaluations = [];
-        let supervisorEvaluationLoadError = "";
-        if (supervisorEvaluationsResult.status === "fulfilled") {
-          try {
-            submittedSupervisorEvaluations = getEvaluationResults(supervisorEvaluationsResult.value.data);
-          } catch (evaluationError) {
-            supervisorEvaluationLoadError = evaluationRequestError(evaluationError, "Load supervisor evaluations");
-          }
-        } else {
-          supervisorEvaluationLoadError = evaluationRequestError(supervisorEvaluationsResult.reason, "Load supervisor evaluations");
-        }
-        const evaluationLoadErrors = [companyEvaluationLoadError, supervisorEvaluationLoadError].filter(Boolean);
         if (!cancelled) {
           setStudents(results.map(mapAssignedStudent));
           setCompanyEvaluations(submittedCompanyEvaluations);
@@ -784,28 +907,44 @@ export function AssignedStudentsDashboard() {
       toast("A company evaluation has already been submitted for this student.");
       return;
     }
-    setEvaluationForm({ company_score: "", remarks: "" });
+    setEvaluationForm(createCompanyEvaluationForm());
     setEvaluationModal(student);
   };
 
   const submitCompanyEvaluation = async () => {
     if (!evaluationModal) return;
-    const score = Number(evaluationForm.company_score);
-    if (!Number.isFinite(score) || score < 0 || score > 60) {
-      toast("Enter a company score from 0 to 60.");
+    const criteria = COMPANY_CRITERIA.map(({ field }) => ({
+      field,
+      score: Number(evaluationForm[field]),
+    }));
+    if (criteria.some(({ field, score }) =>
+      evaluationForm[field] === "" || !Number.isFinite(score) || score < 0 || score > 10
+    )) {
+      toast("Enter every company criterion from 0 to 10.");
       return;
     }
+    const score = criteria.reduce((sum, item) => sum + item.score, 0);
 
     setSavingEvaluation(true);
     try {
+      const detailedScores = Object.fromEntries(
+        criteria.map(({ field, score: criterionScore }) => [field, criterionScore])
+      );
       await client.post("/evaluations/company/", {
         placement: evaluationModal.id,
+        ...detailedScores,
         company_score: score,
         remarks: evaluationForm.remarks.trim(),
       });
       setCompanyEvaluations((evaluations) => [
         ...evaluations,
-        { placement_id: evaluationModal.id, company_score: score, remarks: evaluationForm.remarks.trim() },
+        {
+          placement_id: evaluationModal.id,
+          ...detailedScores,
+          company_score: score,
+          total_score: score,
+          remarks: evaluationForm.remarks.trim(),
+        },
       ]);
       setEvaluationModal(null);
       toast("Company evaluation submitted successfully.");
@@ -1023,21 +1162,23 @@ export function AssignedStudentsDashboard() {
               <b>{evaluationModal.studentId || "—"}</b>
             </div>
           </div>
-          <div className="formgroup">
-            <label htmlFor="company-evaluation-score">Company Score (0-60)</label>
-            <input
-              id="company-evaluation-score"
-              type="number"
-              min="0"
-              max="60"
-              step="0.01"
-              value={evaluationForm.company_score}
-              onChange={(event) => setEvaluationForm((form) => ({
-                ...form,
-                company_score: event.target.value,
-              }))}
-            />
-          </div>
+          {COMPANY_CRITERIA.map(({ field, label }) => (
+            <div className="formgroup" key={field}>
+              <label htmlFor={`company-evaluation-${field}`}>{label} (0-10)</label>
+              <input
+                id={`company-evaluation-${field}`}
+                type="number"
+                min="0"
+                max="10"
+                step="1"
+                value={evaluationForm[field]}
+                onChange={(event) => setEvaluationForm((form) => ({
+                  ...form,
+                  [field]: event.target.value,
+                }))}
+              />
+            </div>
+          ))}
           <div className="formgroup">
             <label htmlFor="company-evaluation-remarks">Remarks</label>
             <textarea
