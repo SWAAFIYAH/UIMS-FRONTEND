@@ -108,6 +108,38 @@ export default function SubmitLogbookForm({ placementId: suppliedPlacementId, on
                     </form>
                 )}
             </div>
+            <form onSubmit={handleSubmit} className="submit-logbook-form">
+                <div className="form-group" style={{ marginBottom: '15px' }}>
+                    <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>Week Number</label>
+                    <input 
+                        type="number" 
+                        value={weekNumber} 
+                        onChange={(e) => setWeekNumber(e.target.value)} 
+                        placeholder="e.g. 1, 2, 3..." 
+                        required 
+                        style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #ccc' }}
+                    />
+                </div>
+                <div className="form-group" style={{ marginBottom: '20px' }}>
+                    <label style={{ display: 'block', marginBottom: '5px', fontWeight: '500' }}>Activities & Content</label>
+                    <textarea 
+                        value={content} 
+                        onChange={(e) => setContent(e.target.value)} 
+                        placeholder="Describe tasks undertaken, skills acquired, etc..." 
+                        rows="5"
+                        required 
+                        style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #ccc' }}
+                    />
+                </div>
+                <div className="form-actions" style={{ display: 'flex', gap: '10px' }}>
+                    <button type="submit" className="submit-placement-btn" disabled={loading}>
+                        {loading ? "Submitting..." : "Submit Logbook"}
+                    </button>
+                    <button type="button" className="cancel-btn" onClick={onCancel} style={{ padding: '10px 20px', borderRadius: '6px', border: '1px solid #ccc', background: '#f5f5f5', cursor: 'pointer' }}>
+                        Cancel
+                    </button>
+                </div>
+            </form>
         </div>
     );
 }
